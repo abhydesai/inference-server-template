@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 570" width="1010" height="570"
+     role="img" aria-labelledby="title desc">
+  <title id="title">The caller, the vLLM engine on the GPU pod, and the two
+    measurements</title>
+  <desc id="desc">A caller on any machine sends one chat request to the vLLM engine on
+    a GPU pod and gets the answer streamed back, or HTTP 503 when the engine's cap on
+    requests in flight is reached. Inside the engine a request passes the cap, waits in
+    the queue, and joins the running batch, which runs the model on the GPU once per
+    step. The load tool, vllm bench serve, runs inside the pod and measures latency and
+    throughput. The probe fills the server and reads the engine's counts. The engine,
+    the model, the load and where the GPU is are swap points.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+            markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f2937"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+             fill: #111827; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .row { font-size: 13px; font-weight: 600; }
+      .name { font-size: 14px; font-weight: 600; text-anchor: middle; }
+      .what { font-size: 12px; fill: #4b5563; text-anchor: middle; }
+      .function { font-size: 10.5px; fill: #111827; text-anchor: middle; }
+      .box { fill: #ffffff; stroke: #1f2937; stroke-width: 1.5; }
+      .engine { fill: #f3f4f6; stroke: #1f2937; stroke-width: 1.5; }
+      .outside { fill: #f9fafb; stroke: #1f2937; stroke-width: 1.5;
+                 stroke-dasharray: 6 4; }
+      .flow { stroke: #1f2937; stroke-width: 1.5; fill: none; }
+      .swap { fill: #eef2ff; stroke: #6366f1; stroke-width: 1.2; }
+      .swap-name { font-size: 11px; fill: #3730a3; text-anchor: middle; }
+      .swap-link { stroke: #6366f1; stroke-width: 1.2; stroke-dasharray: 3 3; }
+      .note { font-size: 11px; fill: #4b5563; }
+    </style>
+  </defs>
+
+  <rect width="1010" height="570" fill="#ffffff"/>
+
+  <!-- The GPU pod and the engine in it -->
+  <rect class="outside" x="300" y="52" width="690" height="440" rx="8"/>
+  <text class="row" x="316" y="78">GPU pod</text>
+  <rect class="engine" x="320" y="112" width="650" height="140" rx="6"/>
+  <text class="row" x="336" y="134">vLLM engine</text>
+  <text class="function mono" x="436" y="134" style="text-anchor: start">serving/vllm.yaml</text>
+
+  <rect class="box" x="340" y="148" width="180" height="84" rx="6"/>
+  <text class="name" x="430" y="174">Cap</text>
+  <text class="what" x="430" y="193">on requests in flight</text>
+  <text class="function mono" x="430" y="214">max-num-queued-reqs</text>
+  <rect class="box" x="555" y="148" width="180" height="84" rx="6"/>
+  <text class="name" x="645" y="174">Queue</text>
+  <text class="what" x="645" y="193">first come, first served</text>
+  <text class="function mono" x="645" y="214">scheduling-policy</text>
+  <rect class="box" x="770" y="148" width="180" height="84" rx="6"/>
+  <text class="name" x="860" y="174">Running batch</text>
+  <text class="what" x="860" y="193">one run of the model per step</text>
+  <text class="function mono" x="860" y="214">max-num-seqs</text>
+  <line class="flow" x1="520" y1="190" x2="553" y2="190" marker-end="url(#arrow)"/>
+  <line class="flow" x1="735" y1="190" x2="768" y2="190" marker-end="url(#arrow)"/>
+
+  <!-- Under the engine: its counts, the load tool, the model -->
+  <rect class="box" x="340" y="300" width="180" height="72" rx="6"/>
+  <text class="name" x="430" y="324">The engine's counts</text>
+  <text class="what" x="430" y="342">running, waiting, finished</text>
+  <text class="function mono" x="430" y="360">/metrics</text>
+  <line class="flow" x1="430" y1="252" x2="430" y2="298" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="555" y="300" width="180" height="72" rx="6"/>
+  <text class="name" x="645" y="324">Load tool</text>
+  <text class="what" x="645" y="342">latency and throughput</text>
+  <text class="function mono" x="645" y="360">vllm bench serve</text>
+  <line class="flow" x1="645" y1="300" x2="645" y2="254" marker-end="url(#arrow)"/>
+
+  <rect class="box" x="770" y="300" width="180" height="72" rx="6"/>
+  <text class="name" x="860" y="324">Model on the GPU</text>
+  <text class="what" x="860" y="342">one NVIDIA card of 24 GB</text>
+  <text class="function mono" x="860" y="360">Qwen2.5-1.5B-Instruct</text>
+  <line class="flow" x1="860" y1="254" x2="860" y2="298" marker-start="url(#arrow)"
+        marker-end="url(#arrow)"/>
+
+  <!-- Swap points -->
+  <line class="swap-link" x1="860" y1="100" x2="860" y2="112"/>
+  <rect class="swap" x="770" y="68" width="180" height="32" rx="4"/>
+  <text class="swap-name" x="860" y="88">swap point: the engine</text>
+  <line class="swap-link" x1="645" y1="372" x2="645" y2="392"/>
+  <rect class="swap" x="555" y="392" width="180" height="32" rx="4"/>
+  <text class="swap-name" x="645" y="412">swap point: the load</text>
+  <line class="swap-link" x1="860" y1="372" x2="860" y2="392"/>
+  <rect class="swap" x="770" y="392" width="180" height="32" rx="4"/>
+  <text class="swap-name" x="860" y="412">swap point: the model</text>
+  <line class="swap-link" x1="300" y1="456" x2="340" y2="456"/>
+  <rect class="swap" x="340" y="440" width="180" height="32" rx="4"/>
+  <text class="swap-name" x="430" y="460">swap point: where the GPU is</text>
+
+  <!-- The caller and the probe, on any machine -->
+  <text class="row" x="30" y="78">any machine</text>
+  <rect class="box" x="30" y="148" width="180" height="84" rx="6"/>
+  <text class="name" x="120" y="174">Caller</text>
+  <text class="what" x="120" y="193">a deadline, no retry</text>
+  <text class="function mono" x="120" y="214">ask_the_engine.py</text>
+  <line class="flow" x1="210" y1="172" x2="318" y2="172" marker-end="url(#arrow)"/>
+  <text class="note" x="264" y="164" text-anchor="middle">one request</text>
+  <line class="flow" x1="320" y1="208" x2="212" y2="208" marker-end="url(#arrow)"/>
+  <text class="note" x="264" y="226" text-anchor="middle">the answer,</text>
+  <text class="note" x="264" y="240" text-anchor="middle">or HTTP 503</text>
+
+  <rect class="box" x="30" y="300" width="180" height="72" rx="6"/>
+  <text class="name" x="120" y="324">Probe</text>
+  <text class="what" x="120" y="342">fills the server</text>
+  <text class="function mono" x="120" y="360">fill_the_server.py</text>
+  <path class="flow" d="M210 316 L270 316 L270 262 L318 250" marker-end="url(#arrow)"/>
+  <line class="flow" x1="340" y1="350" x2="212" y2="350" marker-end="url(#arrow)"/>
+  <text class="note" x="250" y="366" text-anchor="middle">reads</text>
+
+  <text class="note" x="30" y="520">A request joins the running batch at a step and
+    leaves when its own output ends. The engine has no wait for a batch to fill.</text>
+  <text class="note" x="30" y="540">The caller keeps the deadline: when it passes, the
+    caller closes the connection and the engine cancels the request.</text>
+</svg>
