@@ -51,9 +51,14 @@ built choice that someone starting from the template is likely to replace.
   a GPU.
 - `inference_client/ask_the_engine.py`: `connect`, `wait_until_ready`, `served_model`,
   `ask`, `Answer` and the named failures, tested against a made-up engine.
+- `inference_client/engine_metrics.py`: the engine's running and waiting requests,
+  read from `/metrics`.
+- `inference_client/fill_the_server.py`: the probe, tested against a made-up engine
+  with a cap.
+- The commands `ask` and `fill`.
 
-Not built yet: the engine's load, the probe, the commands, the start steps and the GPU
-session. Update this section in the change that builds a part.
+Not built yet: the start steps and the GPU session. Update this section in the change
+that builds a part.
 
 ## How it works
 

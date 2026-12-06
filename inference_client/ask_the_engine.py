@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass
 
 import httpx2
-from openai import APIError, APIStatusError, AsyncOpenAI
+from openai import APIError, APIStatusError, AsyncOpenAI, DefaultAsyncHttpxClient
 
 SECONDS_BETWEEN_READINESS_CHECKS = 0.5
 LONGEST_CAUSE = 200
@@ -58,7 +58,10 @@ def connect(
         # The SDK retries a 503 by default. A retry into a full server adds load and
         # hides the rejection from the caller.
         max_retries=0,
-        http_client=httpx2.AsyncClient(transport=transport),
+        # The SDK's own HTTP client, with its limits on connections, and with
+        # redirects off: following one would send a second request for one call. A
+        # transport only replaces the network under that client.
+        http_client=DefaultAsyncHttpxClient(transport=transport, follow_redirects=False),
     )
 
 
@@ -132,7 +135,9 @@ async def _read_the_stream(
     output_tokens: int | None = None
     seconds_to_first_token: float | None = None
 
-    stream = await client.chat.completions.create(
+    # Retries are off here as well as in `connect`, so that one call of `ask` sends
+    # one request also through a client that `connect` did not make.
+    stream = await client.with_options(max_retries=0).chat.completions.create(
         model=model,
         messages=[{"role": "user", "content": prompt}],
         max_completion_tokens=max_output_tokens,
@@ -173,10 +178,24 @@ async def _read_the_stream(
     )
 
 
+def without_key(text: str, api_key: str) -> str:
+    """Return the text with the key cut out of it."""
+    return text.replace(api_key, "<key>")
+
+
+def _engine_message(error: APIError) -> str:
+    # The SDK's own message puts the status and the whole body in front of the
+    # engine's words.
+    body = error.body
+    if isinstance(body, dict) and isinstance(body.get("message"), str):
+        return body["message"]
+    return error.message
+
+
 def _named_failure(error: APIError, api_key: str) -> InferenceError:
     # The engine's message is kept short, and the key is cut from it in case a server
     # in front of the engine echoes the request's headers.
-    cause = error.message.replace(api_key, "<key>")[:LONGEST_CAUSE]
+    cause = without_key(_engine_message(error), api_key)[:LONGEST_CAUSE]
     if not isinstance(error, APIStatusError):
         return EngineFailed(cause)
     status = error.status_code

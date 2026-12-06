@@ -1,12 +1,15 @@
 """The caller's rules, against a made-up engine that answers from a script."""
 
 import asyncio
+import json
 import time
 
 import httpx2
 import pytest
+from openai import AsyncOpenAI
 
 from inference_client.ask_the_engine import (
+    Answer,
     DeadlineExceeded,
     EngineFailed,
     InferenceError,
@@ -19,6 +22,7 @@ from inference_client.ask_the_engine import (
 from tests.scripted_engine import (
     API_KEY,
     DONE,
+    Handler,
     ScriptedStream,
     chunk,
     client_for,
@@ -30,7 +34,9 @@ from tests.scripted_engine import (
 WHOLE_ANSWER = [chunk("Hel"), chunk("lo"), chunk(finish_reason="stop"), DONE]
 
 
-async def ask_once(handler, *, prompt: str = "hi", deadline_seconds: float = 5.0):
+async def ask_once(
+    handler: Handler, *, prompt: str = "hi", deadline_seconds: float = 5.0
+) -> Answer:
     return await ask(
         client_for(handler),
         "m",
@@ -72,7 +78,53 @@ async def test_a_503_raises_server_full_with_its_status() -> None:
         await ask_once(engine)
 
     assert raised.value.status == 503
-    assert "too many requests in flight" in raised.value.cause
+    assert raised.value.cause == "too many requests in flight"
+
+
+async def test_a_client_with_the_sdk_default_retries_still_sends_one_request() -> None:
+    requests: list[httpx2.Request] = []
+
+    async def engine(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return error_response(503)
+
+    http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(engine))
+    client = AsyncOpenAI(
+        base_url="http://engine.test/v1", api_key="made-up", http_client=http_client
+    )
+    with pytest.raises(ServerFull):
+        await ask(client, "m", "hi", max_output_tokens=16, deadline_seconds=5.0)
+
+    assert len(requests) == 1
+
+
+async def test_a_redirect_is_not_followed_so_one_call_still_sends_one_request() -> None:
+    requests: list[httpx2.Request] = []
+
+    async def engine(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx2.Response(307, headers={"location": "/v1/chat/completions/"})
+        return streamed(ScriptedStream(WHOLE_ANSWER))
+
+    with pytest.raises(InferenceError):
+        await ask_once(engine)
+
+    assert len(requests) == 1
+
+
+async def test_the_request_carries_the_output_limit_and_asks_for_token_counts() -> None:
+    bodies: list[dict] = []
+
+    async def engine(request: httpx2.Request) -> httpx2.Response:
+        bodies.append(json.loads(request.content))
+        return streamed(ScriptedStream(WHOLE_ANSWER))
+
+    await ask_once(engine)
+
+    assert bodies[0]["max_completion_tokens"] == 16
+    assert bodies[0]["stream"] is True
+    assert bodies[0]["stream_options"] == {"include_usage": True}
 
 
 async def test_an_engine_that_does_not_answer_raises_deadline_exceeded_in_time() -> None:

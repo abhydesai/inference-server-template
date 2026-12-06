@@ -95,6 +95,7 @@ them.
 - The body of the 503, and whether RunPod's proxy passes the 503 through unchanged.
 - Whether a disconnect cancels a request that is running, and one that is still
   waiting.
-- The exact name and labels of the count of finished requests by reason.
+- That `/metrics` on the pod shows the count of finished requests by reason under the
+  name read from the source, `vllm:request_success_total`.
 - Whether the stream's last chunk carries the token counts when `ask` asks for them.
 - What a caller in flight receives when the engine stops.
