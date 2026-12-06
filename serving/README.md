@@ -44,7 +44,8 @@ an SSH server and waits, and the engine is started by hand, again for each run.
 
 1. Register an SSH public key in RunPod's account settings. RunPod gives it to the
    pod as the environment variable `PUBLIC_KEY`.
-2. Create the pod. `RUNPOD_API_KEY` is a RunPod key that can create pods.
+2. Create the pod. `RUNPOD_API_KEY` is a RunPod key that can create pods. Put it in
+   the shell's environment first. It is not in `.env`.
 
    ```sh
    START='apt-get update -qq
@@ -70,9 +71,15 @@ an SSH server and waits, and the engine is started by hand, again for each run.
    The answer holds the pod's id. A shell opened over SSH does not have the pod's
    environment variables, so the start command writes the ones the engine needs,
    the key among them, to `/root/pod-env`, each value quoted for the shell.
-3. Read the SSH address from `ssh.direct` in the answer of
-   `GET https://api.runpod.io/v2/pods/<pod-id>`, once the pod runs. Copy the settings
-   file to the pod, then start the engine in the pod:
+3. Read the SSH address once the pod runs. It is `ssh.direct` in the pod's record,
+   a host and a port, and is empty in the first seconds after the pod starts:
+
+   ```sh
+   curl -sS https://api.runpod.io/v2/pods/<pod-id> \
+     -H "Authorization: Bearer $RUNPOD_API_KEY" | jq .ssh.direct
+   ```
+
+   Copy the settings file to the pod, then start the engine in the pod:
 
    ```sh
    scp -P <port> serving/vllm.yaml root@<host>:/root/vllm.yaml
@@ -166,8 +173,9 @@ uv run python -m inference_client ask "Write a long story about a lighthouse kee
 curl -s "$INFERENCE_BASE_URL/metrics" | grep -E "num_requests_running|request_success"
 ```
 
-`ask` prints `DeadlineExceeded`. The second reading shows how soon the running count
-is back at zero, which is how a cancelled request is seen. The count with
+`ask` prints `DeadlineExceeded`. The second reading shows whether the running count
+is back at zero, which is how a cancelled request is seen. It does not time the fall:
+`docs/what-the-run-showed.md` holds a timing made with repeated readings. The count with
 `finished_reason="abort"` does not rise when the engine cancels a request whose
 caller has disconnected.
 
