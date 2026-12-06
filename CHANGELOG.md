@@ -20,3 +20,4 @@ the same day adds a number, as in `2026-12-04.1`.
   `docs/what-the-run-showed.md`.
 - `ask` raises `ServerFull` for a rejection the engine sends inside a stream.
 - A sample values file for vLLM's Helm chart, in `docs/reference/`, for reference.
+- The README: how to start the engine, how to call it and how to measure it.

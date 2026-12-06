@@ -1,14 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 570" width="1010" height="570"
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 590" width="1010" height="590"
      role="img" aria-labelledby="title desc">
   <title id="title">The caller, the vLLM engine on the GPU pod, and the two
     measurements</title>
   <desc id="desc">A caller on any machine sends one chat request to the vLLM engine on
-    a GPU pod and gets the answer streamed back, or HTTP 503 when the engine's cap on
-    requests in flight is reached. Inside the engine a request passes the cap, waits in
+    a GPU pod and gets the answer streamed back, or a rejection with the code 503 when
+    the engine's cap on requests in flight is reached. Inside the engine a request passes the cap, waits in
     the queue, and joins the running batch, which runs the model on the GPU once per
     step. The load tool, vllm bench serve, runs inside the pod and measures latency and
-    throughput. The probe fills the server and reads the engine's counts. The engine,
-    the model, the load and where the GPU is are swap points.</desc>
+    throughput. The probe fills the server and reads the engine's counts. The engine
+    runs as two processes: the server that vllm serve starts, and VLLM::EngineCore,
+    which holds the model on the card. The engine, the model, the load and where the
+    GPU is are swap points.</desc>
 
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
@@ -35,7 +37,7 @@
     </style>
   </defs>
 
-  <rect width="1010" height="570" fill="#ffffff"/>
+  <rect width="1010" height="590" fill="#ffffff"/>
 
   <!-- The GPU pod and the engine in it -->
   <rect class="outside" x="300" y="52" width="690" height="440" rx="8"/>
@@ -103,7 +105,7 @@
   <text class="note" x="264" y="164" text-anchor="middle">one request</text>
   <line class="flow" x1="320" y1="208" x2="212" y2="208" marker-end="url(#arrow)"/>
   <text class="note" x="264" y="226" text-anchor="middle">the answer,</text>
-  <text class="note" x="264" y="240" text-anchor="middle">or HTTP 503</text>
+  <text class="note" x="264" y="240" text-anchor="middle">or a 503</text>
 
   <rect class="box" x="30" y="300" width="180" height="72" rx="6"/>
   <text class="name" x="120" y="324">Probe</text>
@@ -117,4 +119,7 @@
     leaves when its own output ends. The engine has no wait for a batch to fill.</text>
   <text class="note" x="30" y="540">The caller keeps the deadline: when it passes, the
     caller closes the connection and the engine cancels the request.</text>
+  <text class="note" x="30" y="560">The engine runs as two processes: the server that
+    <tspan class="mono">vllm serve</tspan> starts, and
+    <tspan class="mono">VLLM::EngineCore</tspan>, which holds the model on the card.</text>
 </svg>
