@@ -16,7 +16,8 @@ command is written from vLLM's Dockerfile at the release v0.34.0 and was not run
   environment of both the engine and the caller as `INFERENCE_API_KEY`. The key is
   never written in `serving/vllm.yaml`.
 - On the machine that runs the caller: this repo, `uv`, and `.env.example` copied to
-  `.env` and filled in.
+  `.env` and filled in. `uv run` does not read `.env` by itself. Load it into the
+  shell first with `set -a; source .env; set +a`, which the commands below assume.
 
 ## Start the engine in Docker
 
@@ -160,6 +161,7 @@ deadline, then read the counts again:
 curl -s "$INFERENCE_BASE_URL/metrics" | grep -E "num_requests_running|request_success"
 uv run python -m inference_client ask "Write a long story about a lighthouse keeper." \
   --max-output-tokens 2048 --deadline-seconds 2
+curl -s "$INFERENCE_BASE_URL/metrics" | grep -E "num_requests_running|request_success"
 ```
 
 `ask` prints `DeadlineExceeded`. The second reading shows how soon the running count

@@ -193,7 +193,8 @@ Each rule is a test on made-up data.
 1. For one call of `ask` the engine receives one request, whatever it answers.
 2. An HTTP 503 raises `ServerFull`. So does an error event with the code 503 inside a
    stream that began with HTTP 200, which the engine sends to some of the requests
-   that arrive together at a full server.
+   that arrive together at a full server. That failure has no status, since the HTTP
+   status was 200.
 3. When the engine does not answer, `ask` raises `DeadlineExceeded` within the deadline
    plus a small margin, and the connection is closed.
 4. When the stream starts and then stalls past the deadline, `ask` raises
