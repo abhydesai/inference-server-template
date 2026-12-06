@@ -46,8 +46,14 @@ built choice that someone starting from the template is likely to replace.
 
 ## What is built
 
-The checks, the pre-commit hook and the CI workflow. No part of the project itself is
-built yet. Update this section in the change that builds a part.
+- The checks, the pre-commit hook and the CI workflow.
+- `serving/vllm.yaml`: the engine's settings at their starting values, not yet run on
+  a GPU.
+- `inference_client/ask_the_engine.py`: `connect`, `wait_until_ready`, `served_model`,
+  `ask`, `Answer` and the named failures, tested against a made-up engine.
+
+Not built yet: the engine's load, the probe, the commands, the start steps and the GPU
+session. Update this section in the change that builds a part.
 
 ## How it works
 

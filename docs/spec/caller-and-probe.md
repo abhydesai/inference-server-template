@@ -5,7 +5,7 @@ tests check. `docs/SPEC.md` is the overview.
 
 All of it runs on a machine with no GPU and without vLLM installed. The tests give the
 OpenAI SDK an HTTP transport that answers from a script written in the test, so no test
-opens a connection.
+opens a connection. `tests/scripted_engine.py` holds that made-up engine.
 
 ## Modules
 
@@ -46,10 +46,17 @@ class EngineFailed(InferenceError): ...  # another 5xx, or a lost connection
 class RequestRefused(InferenceError): ...  # a 4xx: the request itself is wrong
 
 
-def connect(base_url: str, api_key: str) -> AsyncOpenAI: ...
+def connect(
+    base_url: str, api_key: str, *, transport: AsyncBaseTransport | None = None
+) -> AsyncOpenAI: ...
 
 
-async def wait_until_ready(base_url: str, *, timeout_seconds: float) -> None: ...
+async def wait_until_ready(
+    base_url: str,
+    *,
+    timeout_seconds: float,
+    transport: AsyncBaseTransport | None = None,
+) -> None: ...
 
 
 async def served_model(client: AsyncOpenAI) -> str: ...
@@ -68,6 +75,10 @@ async def ask(
 - `connect` returns the SDK's client for the engine's address, with the SDK's own
   retries set to zero. The SDK retries a 503 by default, and a retry into a full server
   adds load and hides the rejection from the caller.
+- `transport` replaces the network. The tests pass one that answers from a script, and
+  nothing else passes it.
+- `wait_until_ready` asks `/health` until it answers 200, and raises `EngineFailed` when
+  the time runs out.
 - `served_model` reads the model's name from `/v1/models`, so the name is written only
   in the settings file.
 - `ask` sends the prompt as one user message to `/v1/chat/completions` with streaming
@@ -77,7 +88,11 @@ async def ask(
   wait for data, not on the whole call, so `ask` does not use it for the deadline.
 - An `Answer` is returned only when the stream ended with a finish reason. A stream cut
   short raises `EngineFailed`, and the text received so far is dropped.
-- Each failure keeps the HTTP status when there was one, and a short cause.
+- Each failure keeps the HTTP status when there was one, and a short cause. The cause
+  is the engine's message, cut to 200 characters and with the key removed.
+- The SDK is version 3 and its HTTP library is `httpx2`. It raises its own connection
+  error both for a connection that cannot be made and for one lost in the middle of a
+  stream, so `ask` reads the SDK's errors only.
 
 ## The engine's load
 
