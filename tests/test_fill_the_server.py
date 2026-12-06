@@ -181,14 +181,16 @@ async def test_an_extra_request_that_gets_no_answer_is_reported_with_no_status(
     engine = EngineWithACap(cap=2, width=2, stalls_the_extra=True)
     transport = httpx2.MockTransport(engine)
 
-    report = await fill_the_server(
-        client_for(engine),
-        "http://engine.test",
-        "m",
-        cap=2,
-        holders=2,
-        transport=transport,
-    )
+    # Without the time limit, a probe that waits on the stalled request never ends.
+    async with asyncio.timeout(5):
+        report = await fill_the_server(
+            client_for(engine),
+            "http://engine.test",
+            "m",
+            cap=2,
+            holders=2,
+            transport=transport,
+        )
 
     assert report.cap_reached
     assert report.extra_status is None
