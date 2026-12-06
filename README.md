@@ -20,9 +20,10 @@ leaves out and where each would attach.
 
 The engine's settings file, the caller, the probe and the commands are built and
 tested without a GPU. `serving/README.md` holds the steps to start the engine and to
-measure it, which are written and not yet run on a GPU. `docs/SPEC.md` describes what
-will be built, and `docs/work/build-the-template.md` holds the build steps. This
-README gains the commands and the setup after the run on a GPU.
+measure it. They were run on a rented GPU, and `docs/what-the-run-showed.md` holds
+the results. `docs/SPEC.md` describes what is built, and
+`docs/work/build-the-template.md` holds the build steps. This README gains the
+commands and the setup in the last build step.
 
 ## Change the template
 
@@ -71,6 +72,8 @@ replica, is listed with where each would attach in the
 | `docs/SPEC.md` | How the system works, what is built and what is not |
 | `docs/spec/caller-and-probe.md` | The Python modules, the types, the functions and the rules the tests check |
 | `docs/spec/gpu-session.md` | The engine's settings and their reasons, the runs and the drills on a GPU |
+| `docs/what-the-run-showed.md` | The results of the runs, the probe and the drills on a GPU |
+| `results/` | The saved results of the load tool and the probe's report |
 | `docs/DECISIONS.md` | What was chosen and what was turned down |
 | `docs/TECH_STACK.md` | The main technology choices |
 | `docs/work/build-the-template.md` | The build steps |

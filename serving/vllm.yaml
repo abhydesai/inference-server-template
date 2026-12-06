@@ -1,7 +1,7 @@
 # The settings the engine starts with: `vllm serve --config serving/vllm.yaml`.
 # The key is not here. It is given on the command line from the environment.
-# These are starting values. The GPU session replaces them, and their reasons, with
-# what the runs showed. `docs/spec/gpu-session.md` describes the runs.
+# The runs on a GPU support these values. `docs/what-the-run-showed.md` holds the
+# numbers, and `docs/spec/gpu-session.md` describes the runs.
 
 # An open model under the Apache 2.0 licence with no access gate. It is small, so most
 # of a 24 GB card is left for the running requests.
@@ -13,21 +13,24 @@ host: 0.0.0.0
 # The port the start steps expose.
 port: 8000
 
-# One engine owns the card, with some memory left outside it.
+# One engine owns the card, with some memory left outside it. On a 24 GB card this
+# left the running requests a cache far larger than the runs used.
 gpu-memory-utilization: 0.90
 
 # A limit on prompt plus output, so that how many requests fit is predictable.
 max-model-len: 4096
 
-# The most requests in one step of the model. This is the width of the batch.
+# The most requests in one step of the model. This is the width of the batch. Of the
+# widths run, 1, 8 and 32, this one gave the most throughput and the shortest wait, at
+# a longer time between a caller's tokens.
 max-num-seqs: 32
 
-# The most tokens in one step. vLLM's documentation gives a smaller value a better time
-# between tokens and a larger one a better time to the first token.
+# The most tokens in one step. It may be below `max-model-len`. A run with 8192 gave
+# about the same throughput and a longer time between tokens at the 99th percentile.
 max-num-batched-tokens: 2048
 
 # The cap on requests in flight, waiting or running. With 32 running, at most 32 more
-# wait, and the next is rejected with HTTP 503.
+# wait, and the next is rejected with HTTP 503. The probe saw exactly that.
 max-num-queued-reqs: 64
 
 # First come, first served. It is the default, written out so that the order is

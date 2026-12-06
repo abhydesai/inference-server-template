@@ -34,7 +34,7 @@ class Answer:
 class InferenceError(Exception): ...
 
 
-class ServerFull(InferenceError): ...  # the engine's cap answered HTTP 503
+class ServerFull(InferenceError): ...  # the engine's cap rejected the request
 
 
 class DeadlineExceeded(InferenceError): ...  # no complete answer by the deadline
@@ -125,8 +125,12 @@ fullest one. `fetch_engine_load` raises `EngineFailed` when `/metrics` cannot be
 or has no running or waiting count.
 
 `running` and `waiting` are the engine's own counts of requests in the batch and in the
-queue. `finished_by_reason` is how the deadline drill sees that the engine cancelled a
-request: its `abort` count rises.
+queue. They are how the deadline drill sees that the engine cancelled a request: the
+running count falls back. The `abort` count of `finished_by_reason` does not rise on
+the real engine when it cancels a request whose caller has disconnected.
+
+The engine also has a metric named `vllm:num_requests_waiting_by_reason`. A metric is
+taken by its exact name, so it is not added to the waiting count.
 
 ## The probe
 
@@ -187,7 +191,9 @@ non-zero exit. `fill` prints the report.
 Each rule is a test on made-up data.
 
 1. For one call of `ask` the engine receives one request, whatever it answers.
-2. An HTTP 503 raises `ServerFull`.
+2. An HTTP 503 raises `ServerFull`. So does an error event with the code 503 inside a
+   stream that began with HTTP 200, which the engine sends to some of the requests
+   that arrive together at a full server.
 3. When the engine does not answer, `ask` raises `DeadlineExceeded` within the deadline
    plus a small margin, and the connection is closed.
 4. When the stream starts and then stalls past the deadline, `ask` raises

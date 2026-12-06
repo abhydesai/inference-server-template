@@ -4,9 +4,9 @@ The steps to start vLLM with `serving/vllm.yaml`, in Docker and on a RunPod pod,
 the commands of the runs, the probe and the drills that `docs/spec/gpu-session.md`
 describes.
 
-These steps have not been run on a GPU yet. The commands are written from vLLM's
-source and Dockerfile at the release v0.34.0. The steps marked "to be checked" are
-the ones the first session on a pod settles, and this file is corrected then.
+The RunPod steps and every command from "Ask one question" on were run on a pod with
+one NVIDIA L4. `docs/what-the-run-showed.md` holds what they showed. The Docker
+command is written from vLLM's Dockerfile at the release v0.34.0 and was not run.
 
 ## What is needed
 
@@ -36,24 +36,56 @@ engine is at `http://localhost:8000`.
 
 ## Start the engine on RunPod
 
-1. Create a pod with one NVIDIA card of 24 GB from the image
-   `vllm/vllm-openai:v0.34.0`. Expose the HTTP port 8000. Set the environment variable
-   `INFERENCE_API_KEY` to the key.
-2. The image starts the engine by itself, with no settings file. Replace the
-   container's start command with `sleep infinity`, so that the engine is started by
-   hand in the next step and can be started again for each run. To be checked: that
-   RunPod's start command replaces the image's own.
-3. In the pod's terminal, get the settings file and start the engine:
+The image's entrypoint is `vllm serve`, and it has no SSH server and no git. The start
+command in RunPod's console replaces only what follows the entrypoint, so the pod is
+created through RunPod's API with the entrypoint replaced. The container then starts
+an SSH server and waits, and the engine is started by hand, again for each run.
+
+1. Register an SSH public key in RunPod's account settings. RunPod gives it to the
+   pod as the environment variable `PUBLIC_KEY`.
+2. Create the pod. `RUNPOD_API_KEY` is a RunPod key that can create pods.
 
    ```sh
-   git clone https://github.com/abhydesai/inference-server-template.git
-   cd inference-server-template
-   vllm serve --config serving/vllm.yaml --api-key "$INFERENCE_API_KEY"
+   START='apt-get update -qq
+   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server
+   mkdir -p /root/.ssh /run/sshd
+   echo "$PUBLIC_KEY" >> /root/.ssh/authorized_keys
+   chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys
+   printenv | grep -E "^(INFERENCE_|HF_|PATH=|LD_|NVIDIA_|CUDA)" \
+     | sed "s/^/export /" > /root/pod-env
+   /usr/sbin/sshd; sleep infinity'
+
+   jq -n --arg start "$START" --arg key "$INFERENCE_API_KEY" '{
+     name: "inference-server", image: "vllm/vllm-openai:v0.34.0",
+     gpu: {id: "NVIDIA L4", count: 1}, cloud: "SECURE", disk: 40,
+     ports: ["8000/http", "22/tcp"], env: {INFERENCE_API_KEY: $key},
+     startSsh: true, entrypoint: ["bash", "-c"], cmd: [$start]
+   }' | curl -sS https://api.runpod.io/v2/pods \
+     -H "Authorization: Bearer $RUNPOD_API_KEY" \
+     -H "Content-Type: application/json" -d @-
+   ```
+
+   The answer holds the pod's id. A shell opened over SSH does not have the pod's
+   environment variables, so the start command writes the ones the engine needs,
+   the key among them, to `/root/pod-env`.
+3. Read the SSH address from `ssh.direct` in the answer of
+   `GET https://api.runpod.io/v2/pods/<pod-id>`, once the pod runs. Copy the settings
+   file to the pod, then start the engine in the pod:
+
+   ```sh
+   scp -P <port> serving/vllm.yaml root@<host>:/root/vllm.yaml
+   ssh -p <port> root@<host>
+   source /root/pod-env
+   vllm serve --config /root/vllm.yaml --api-key "$INFERENCE_API_KEY"
    ```
 
 The engine is at `https://<pod-id>-8000.proxy.runpod.net` from outside, and at
-`http://localhost:8000` inside the pod. Loading the model takes a few minutes. The
+`http://localhost:8000` inside the pod. On the L4 it was ready 85 seconds after the
+first start, which downloads the model, and 35 to 65 seconds after a later one. The
 engine is ready when `/health` answers 200.
+
+To start the engine again for another run, stop it with `pkill -TERM -f "vllm serve"`
+and wait until the process is gone.
 
 ## Ask one question
 
@@ -87,15 +119,17 @@ OPENAI_API_KEY="$INFERENCE_API_KEY" vllm bench serve \
   --base-url http://localhost:8000 \
   --backend openai-chat --endpoint /v1/chat/completions \
   --model Qwen/Qwen2.5-1.5B-Instruct \
-  --dataset-name random --random-input-len 512 --random-output-len 128 \
+  --dataset-name random --random-input-len 512 --random-output-len 128 --ignore-eos \
   --num-prompts 512 --max-concurrency 64 \
   --percentile-metrics ttft,tpot,itl,e2el --metric-percentiles 50,99 \
   --save-result --result-dir results --result-filename <run>.json
 ```
 
 The load is the same in every run: made-up prompts, and twice as many requests at once
-as the widest batch. Its numbers are starting values and are fixed on the first
-session. Each run saves one file in `results/`, with the requests per second, the
+as the widest batch. With the model's own sampling defaults an answer often ends
+early, and `--ignore-eos` makes every request produce all 128 tokens. On the L4 the
+run of the file as it is took about one minute, and `seqs-1` took 15 minutes. Each
+run saves one file in `results/`, with the requests per second, the
 output tokens per second, and the time to the first token, the time between tokens and
 the total time at the median and at the 99th percentile.
 
@@ -128,9 +162,10 @@ uv run python -m inference_client ask "Write a long story about a lighthouse kee
   --max-output-tokens 2048 --deadline-seconds 2
 ```
 
-`ask` should print `DeadlineExceeded`. The second reading shows whether the count with
-`finished_reason="abort"` rose, which is how the engine reports a request it
-cancelled, and how soon the running count is back at zero.
+`ask` prints `DeadlineExceeded`. The second reading shows how soon the running count
+is back at zero, which is how a cancelled request is seen. The count with
+`finished_reason="abort"` does not rise when the engine cancels a request whose
+caller has disconnected.
 
 The engine stopped. Start several long requests, and while they run, stop the engine's
 process in the pod with `pkill -KILL -f "vllm serve"`. A kill stands for a failure:
@@ -146,9 +181,14 @@ wait
 
 Each caller prints what it got and how long it took.
 
+The kill leaves the process that runs the model, `VLLM::EngineCore`, alive and holding
+the card's memory. `nvidia-smi` lists its process id. Stop it with `kill -KILL <pid>`
+before the engine is started again.
+
 ## Stop the pod
 
 `--api-key` protects the `/v1` routes only. `/health` and `/metrics` stay open to
-anyone with the pod's address. Copy `results/` off the pod, then stop the pod and
-terminate it in RunPod's console when the session ends. A pod that is stopped and not
+anyone with the pod's address. Copy `results/` off the pod with `scp`, then terminate
+the pod when the session ends, in RunPod's console or with
+`DELETE https://api.runpod.io/v2/pods/<pod-id>`. A pod that is stopped and not
 terminated still costs money for its disk.

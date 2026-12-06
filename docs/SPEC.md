@@ -47,8 +47,8 @@ built choice that someone starting from the template is likely to replace.
 ## What is built
 
 - The checks, the pre-commit hook and the CI workflow.
-- `serving/vllm.yaml`: the engine's settings at their starting values, not yet run on
-  a GPU.
+- `serving/vllm.yaml`: the engine's settings, with the values the runs on a GPU
+  support.
 - `inference_client/ask_the_engine.py`: `connect`, `wait_until_ready`, `served_model`,
   `ask`, `Answer` and the named failures, tested against a made-up engine.
 - `inference_client/engine_metrics.py`: the engine's running and waiting requests,
@@ -57,13 +57,14 @@ built choice that someone starting from the template is likely to replace.
   with a cap.
 - The commands `ask` and `fill`.
 - `serving/README.md`: the start steps for Docker and for RunPod, and the commands of
-  the runs, the probe and the drills, written from vLLM's source and not yet run on a
-  GPU.
+  the runs, the probe and the drills. The RunPod steps and the commands were run on a
+  pod. The Docker command was not run.
+- `results/` and `docs/what-the-run-showed.md`: the saved results of the first session
+  on a GPU, and what the runs, the probe and the drills showed.
 - `docs/reference/helm-values-sample.yaml`: the sample values file for vLLM's Helm
   chart, rendered with `helm template` and not installed on a cluster.
 
-Not built yet: the GPU session. Update this section in the change
-that builds a part.
+Update this section in the change that builds a part.
 
 ## How it works
 
@@ -77,7 +78,9 @@ The path of one request:
 1. The caller calls `ask` with a prompt and a deadline. `ask` starts the clock and
    sends one chat request through the OpenAI SDK, with streaming on and retries off.
 2. The engine checks the key, then its cap on requests in flight. At the cap it answers
-   HTTP 503 at once, and `ask` raises `ServerFull`.
+   HTTP 503 at once, and `ask` raises `ServerFull`. To some of the requests that arrive
+   together at a full server it answers HTTP 200 and sends the rejection as an error
+   event in the stream, and `ask` raises `ServerFull` for that as well.
 3. Below the cap, the request waits in the engine's queue, first come, first served.
 4. At its next step the engine admits the request into the running batch. A step is
    one run of the model over every running request, and it produces the next token of
@@ -90,7 +93,8 @@ The path of one request:
 6. If the deadline passes first, `ask` closes the connection and raises
    `DeadlineExceeded`. The engine cancels a request whose caller has gone.
 7. If the engine fails, the connection breaks or answers with an error, and `ask`
-   raises `EngineFailed`.
+   raises `EngineFailed`. When the engine's server process was killed on the pod, the
+   callers in flight lost their connection at once.
 
 ### The six functions of a batching inference server
 
@@ -101,11 +105,11 @@ The path of one request:
 | The model runs once per batch | One run of the model per step over the running requests | Nothing to set. The measurements show throughput against the batch width |
 | Each result goes back to its caller | One HTTP response per request, on the caller's own connection | `ask` returns the answer of its own request only |
 | A request past its deadline is not worked on | No deadline option. The engine cancels a request when its caller disconnects | The deadline is in `ask`, which disconnects when it passes. A caller that does not use `ask` has no deadline |
-| When the engine fails, the callers are told | The HTTP connection breaks or returns an error. The documentation does not describe it | `ask` raises `EngineFailed`, and no caller waits past its deadline. A drill on the GPU records what callers saw |
+| When the engine fails, the callers are told | The HTTP connection breaks or returns an error. The documentation does not describe it | `ask` raises `EngineFailed`, and no caller waits past its deadline. A drill on the GPU recorded what callers saw |
 
-Two of these are checked on the GPU before they are relied on: that a disconnect
-cancels a request, and what a caller receives when the engine fails.
-`docs/spec/gpu-session.md` lists them.
+Two of these were checked on the GPU: a disconnect cancels a request, running or
+waiting, and a caller in flight loses its connection when the engine is killed.
+`docs/what-the-run-showed.md` holds both.
 
 ### Swap points
 
@@ -160,4 +164,5 @@ cancels a request, and what a caller receives when the engine fails.
 - Caller and probe: the modules, the types, the functions and the rules the tests
   check. `docs/spec/caller-and-probe.md`.
 - GPU session: the settings and their reasons, the runs, the drills and what is checked
-  on the first session. `docs/spec/gpu-session.md`.
+  on the first session. `docs/spec/gpu-session.md`. The results of the first session
+  are in `docs/what-the-run-showed.md`.

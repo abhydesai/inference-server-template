@@ -39,6 +39,14 @@ def test_the_counts_of_two_engines_in_one_process_are_added() -> None:
     assert read_engine_load(text).running == 36.0
 
 
+def test_a_metric_whose_name_begins_with_the_waiting_counts_name_is_not_added() -> None:
+    # The real engine has this metric beside the waiting count.
+    by_reason = "vllm:num_requests_waiting_by_reason"
+    text = METRICS_TEXT + f'{by_reason}{{engine="0",reason="capacity"}} 5.0\n'
+
+    assert read_engine_load(text).waiting == 7.0
+
+
 def test_the_cache_usage_of_two_engines_is_the_fuller_one_and_not_their_sum() -> None:
     text = METRICS_TEXT + 'vllm:kv_cache_usage_perc{engine="1",model_name="m"} 0.75\n'
 

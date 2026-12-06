@@ -48,7 +48,7 @@ Stage 4
       says it was not run. Read the chart's `values.yaml` and schema at a pinned
       chart version before writing it. Proof: `helm template` renders the chart with
       the file, and the engine's options in it equal those in `serving/vllm.yaml`.
-- [ ] 7. The GPU session, by hand. It is paid, so it waits on the user's word. Answer
+- [x] 7. The GPU session, by hand. It is paid, so it waits on the user's word. Answer
       each item under "Checked on the first session", then the runs, the probe and the
       drills. Commit `results/` and `docs/what-the-run-showed.md`, and put the values
       the runs support into `serving/vllm.yaml`. Proof: every run of the spec has a row
@@ -68,5 +68,5 @@ first session" in `docs/spec/gpu-session.md`, and is answered in step 7.
 
 ## Notes for the next session
 
-Steps 1 to 6 are built. Start at step 7, which waits on the user's word. The steps in
-`serving/README.md` marked "to be checked" are corrected in that session.
+Steps 1 to 7 are built. Start at step 8. The Docker command in `serving/README.md`
+was not run in the GPU session.
