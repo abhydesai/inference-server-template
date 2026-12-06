@@ -98,6 +98,21 @@ async def test_a_client_with_the_sdk_default_retries_still_sends_one_request() -
     assert len(requests) == 1
 
 
+async def test_a_redirect_is_not_followed_so_one_call_still_sends_one_request() -> None:
+    requests: list[httpx2.Request] = []
+
+    async def engine(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx2.Response(307, headers={"location": "/v1/chat/completions/"})
+        return streamed(ScriptedStream(WHOLE_ANSWER))
+
+    with pytest.raises(InferenceError):
+        await ask_once(engine)
+
+    assert len(requests) == 1
+
+
 async def test_the_request_carries_the_output_limit_and_asks_for_token_counts() -> None:
     bodies: list[dict] = []
 

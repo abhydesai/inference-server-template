@@ -58,9 +58,10 @@ def connect(
         # The SDK retries a 503 by default. A retry into a full server adds load and
         # hides the rejection from the caller.
         max_retries=0,
-        # Without a transport the SDK builds its own HTTP client, with its own limits
-        # on connections. A transport only replaces the network under that client.
-        http_client=DefaultAsyncHttpxClient(transport=transport) if transport else None,
+        # The SDK's own HTTP client, with its limits on connections, and with
+        # redirects off: following one would send a second request for one call. A
+        # transport only replaces the network under that client.
+        http_client=DefaultAsyncHttpxClient(transport=transport, follow_redirects=False),
     )
 
 

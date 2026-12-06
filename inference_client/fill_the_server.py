@@ -103,7 +103,9 @@ async def _send_the_extra_request(
     try:
         # The raw response, because the report holds the body as the engine sent it
         # and not the named failure `ask` would make of it.
-        response = await client.chat.completions.with_raw_response.create(
+        # Retries are off, so that the report is of the first answer.
+        no_retries = client.with_options(max_retries=0)
+        response = await no_retries.chat.completions.with_raw_response.create(
             model=model,
             messages=[{"role": "user", "content": "Hello"}],
             max_completion_tokens=1,

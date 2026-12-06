@@ -51,22 +51,19 @@ def _read_arguments(arguments: list[str] | None) -> argparse.Namespace:
 
 async def _run(options: argparse.Namespace, base_url: str, api_key: str) -> str:
     await wait_until_ready(base_url, timeout_seconds=SECONDS_TO_WAIT_FOR_THE_ENGINE)
-    client = connect(base_url, api_key)
-    model = await served_model(client)
-    if options.command == "ask":
-        answer = await ask(
-            client,
-            model,
-            options.prompt,
-            max_output_tokens=options.max_output_tokens,
-            deadline_seconds=options.deadline_seconds,
+    async with connect(base_url, api_key) as client:
+        model = await served_model(client)
+        if options.command == "ask":
+            answer = await ask(
+                client,
+                model,
+                options.prompt,
+                max_output_tokens=options.max_output_tokens,
+                deadline_seconds=options.deadline_seconds,
+            )
+            return answer.text
+        holders = options.cap + 8 if options.holders is None else options.holders
+        report = await fill_the_server(
+            client, base_url, model, cap=options.cap, holders=holders
         )
-        return answer.text
-    report = await fill_the_server(
-        client,
-        base_url,
-        model,
-        cap=options.cap,
-        holders=options.holders or options.cap + 8,
-    )
-    return json.dumps(asdict(report), indent=2)
+        return json.dumps(asdict(report), indent=2)

@@ -3,6 +3,7 @@
 import httpx2
 import pytest
 
+from inference_client.ask_the_engine import EngineFailed
 from inference_client.engine_metrics import fetch_engine_load, read_engine_load
 
 METRICS_TEXT = """\
@@ -38,6 +39,12 @@ def test_the_counts_of_two_engines_in_one_process_are_added() -> None:
     assert read_engine_load(text).running == 36.0
 
 
+def test_the_cache_usage_of_two_engines_is_the_fuller_one_and_not_their_sum() -> None:
+    text = METRICS_TEXT + 'vllm:kv_cache_usage_perc{engine="1",model_name="m"} 0.75\n'
+
+    assert read_engine_load(text).cache_usage == 0.75
+
+
 @pytest.mark.parametrize("missing", ["num_requests_running", "num_requests_waiting"])
 def test_a_text_without_the_running_or_the_waiting_count_raises(missing: str) -> None:
     lines = [line for line in METRICS_TEXT.splitlines() if missing not in line]
@@ -56,3 +63,13 @@ async def test_fetch_engine_load_reads_the_metrics_route() -> None:
     )
 
     assert load.waiting == 7.0
+
+
+async def test_a_metrics_route_that_fails_raises_engine_failed_naming_it() -> None:
+    async def engine(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(502)
+
+    with pytest.raises(EngineFailed, match="/metrics"):
+        await fetch_engine_load(
+            "http://engine.test", transport=httpx2.MockTransport(engine)
+        )

@@ -74,8 +74,10 @@ async def ask(
 
 - `connect` returns the SDK's client for the engine's address, with the SDK's own
   retries set to zero. `ask` sets them to zero again for its own request, so rule 1
-  holds for a client that `connect` did not make. The SDK retries a 503 by default, and a retry into a full server
-  adds load and hides the rejection from the caller.
+  holds for a client that `connect` did not make. The SDK retries a 503 by default,
+  and a retry into a full server adds load and hides the rejection from the caller.
+- The client does not follow redirects, since a followed redirect is a second request.
+  A 3xx raises `RequestRefused`.
 - `transport` replaces the network. The tests pass one that answers from a script, and
   nothing else passes it.
 - `wait_until_ready` asks `/health` until it answers 200, and raises `EngineFailed` when
@@ -117,7 +119,8 @@ async def fetch_engine_load(
 The metric names are read from vLLM's source at the release v0.34.0:
 `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`
 and `vllm:request_success_total` with the label `finished_reason`. A metric has one
-sample per engine in the process, and the samples are added.
+sample per engine in the process. The counts are added, and the cache's use is the
+fullest one. `fetch_engine_load` raises `EngineFailed` when `/metrics` cannot be read.
 
 `running` and `waiting` are the engine's own counts of requests in the batch and in the
 queue. `finished_by_reason` is how the deadline drill sees that the engine cancelled a
@@ -158,8 +161,8 @@ equals the cap, and then sends one extra request. The report holds what that req
 got back: the status, the body and how long the answer took. `holder_outcomes` counts
 the holders by how each ended: `Answer`, the name of a named failure, or
 `StillRunning` for a holder the probe cancelled when it ended. The body is cut to 500
-characters, with the key removed. The extra request is not streamed and asks for one
-token.
+characters, with the key removed. The extra request is not streamed, asks for one
+token and is not retried.
 
 ## Commands
 
