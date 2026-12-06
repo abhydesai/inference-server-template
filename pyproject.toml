@@ -1,6 +1,6 @@
 [project]
 name = "inference-server-template"
-version = "2026.12.5"
+version = "2026.12.5.1"
 description = "A small project to start from when serving a language model with vLLM."
 requires-python = ">=3.12"
 readme = "README.md"
