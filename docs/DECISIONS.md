@@ -39,8 +39,7 @@ built.
 - Why: the template is meant to be started from for real use, so its parts are the ones
   a team would run.
 - Rejected or not built: a load generator of the project's own, which two of the four
-  specs of the design panel wrote. Latency and throughput are measured with
-  `vllm bench serve`.
+  draft specs wrote. Latency and throughput are measured with `vllm bench serve`.
 
 ### 2026-12-05: the runs on a GPU are done on a rented RunPod pod
 
@@ -54,8 +53,7 @@ built.
 
 - Why: it follows from the decision to use what a production team uses. A caller of an
   OpenAI-compatible server uses the SDK with the server's address.
-- Rejected or not built: an HTTP client written by hand, which all four specs of the
-  design panel wrote.
+- Rejected or not built: an HTTP client written by hand, which all four draft specs wrote.
 
 ### 2026-12-05: callers reach the engine directly, and the deadline is kept by the caller
 
@@ -83,5 +81,5 @@ built.
 
 - Why: a production chat caller streams, and the time to the first token exists only
   for a streamed answer.
-- Rejected or not built: a caller that waits for the whole answer, which three of the
-  four specs of the design panel wrote.
+- Rejected or not built: a caller that waits for the whole answer, which three of the four
+  draft specs wrote.
