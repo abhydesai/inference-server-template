@@ -52,8 +52,9 @@ an SSH server and waits, and the engine is started by hand, again for each run.
    mkdir -p /root/.ssh /run/sshd
    echo "$PUBLIC_KEY" >> /root/.ssh/authorized_keys
    chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys
-   printenv | grep -E "^(INFERENCE_|HF_|PATH=|LD_|NVIDIA_|CUDA)" \
-     | sed "s/^/export /" > /root/pod-env
+   for name in $(compgen -e | grep -E "^(INFERENCE_|HF_|PATH$|LD_|NVIDIA_|CUDA)"); do
+     printf "export %s=%q\n" "$name" "${!name}"
+   done > /root/pod-env
    /usr/sbin/sshd; sleep infinity'
 
    jq -n --arg start "$START" --arg key "$INFERENCE_API_KEY" '{
@@ -68,7 +69,7 @@ an SSH server and waits, and the engine is started by hand, again for each run.
 
    The answer holds the pod's id. A shell opened over SSH does not have the pod's
    environment variables, so the start command writes the ones the engine needs,
-   the key among them, to `/root/pod-env`.
+   the key among them, to `/root/pod-env`, each value quoted for the shell.
 3. Read the SSH address from `ssh.direct` in the answer of
    `GET https://api.runpod.io/v2/pods/<pod-id>`, once the pod runs. Copy the settings
    file to the pod, then start the engine in the pod:
@@ -116,6 +117,7 @@ When the engine is ready, run the load inside the pod, in a second terminal, wit
 run's name in place of `<run>`. Inside the pod, RunPod's proxy is not in the numbers.
 
 ```sh
+source /root/pod-env
 OPENAI_API_KEY="$INFERENCE_API_KEY" vllm bench serve \
   --base-url http://localhost:8000 \
   --backend openai-chat --endpoint /v1/chat/completions \

@@ -136,6 +136,23 @@ The count `vllm:request_success_total` with `finished_reason="abort"` did not ri
 after the drill or after the probe. The running and waiting counts show a cancelled
 request, and the abort count does not.
 
+The first session did not time how soon the running count falls. The drill was run
+three more times on the second pod, described at the end of this page, with a reading
+of `/metrics` sent every 0.1 seconds through RunPod's proxy.
+
+| Drill | Last reading with one request running, received (s) | First reading with none running, received (s) | Abort count after |
+|---|---|---|---|
+| 1 | 0.21 | 0.33 | 0 |
+| 2 | 0.29 | 0.42 | 0 |
+| 3 | 0.30 | 0.41 | 0 |
+
+<sub>The seconds are counted from the moment `ask` raised `DeadlineExceeded`.</sub><br>
+<sub>A reading took about 0.4 seconds from sending to arrival, so it shows the count at some moment in that time before it was received.</sub>
+
+In each drill the running count was at zero in a reading received at most 0.42
+seconds after `ask` raised `DeadlineExceeded`, and the abort count stayed at 0. The
+readings cannot place the cancel more closely than that.
+
 ## The drill: the engine stopped
 
 Four calls of `ask` for a long answer were in flight through RunPod's proxy when the
@@ -189,3 +206,23 @@ Three more things the session showed:
 - A shell opened over SSH does not have the pod's environment variables, so the
   engine's key is not in it. The container's start command writes the variables to a
   file that the shell reads.
+
+## The README's steps on a second pod
+
+The steps of "Start the engine" and "Call the engine" in the repo's `README.md` were
+followed on a fresh clone and a new pod, with the pod created by the command of
+`serving/README.md` as it is written.
+
+| | |
+|---|---|
+| Date | Dec 5 2026, Pacific time |
+| Card | One NVIDIA L4, on a RunPod pod in the secure cloud |
+| What the steps gave | One answer from `ask` on the command line, and one from the README's Python example |
+| Time until the engine was ready | 70 seconds on its first start |
+| Time the pod ran | 6 minutes |
+| Cost | $0.07 |
+
+<sub>The cost is the time the pod ran at $0.69 an hour.</sub>
+
+The steps gave an answer with no step added. The three timed deadline drills above
+were run on this pod.

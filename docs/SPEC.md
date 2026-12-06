@@ -60,9 +60,12 @@ built choice that someone starting from the template is likely to replace.
   the runs, the probe and the drills. The RunPod steps and the commands were run on a
   pod. The Docker command was not run.
 - `results/` and `docs/what-the-run-showed.md`: the saved results of the first session
-  on a GPU, and what the runs, the probe and the drills showed.
+  on a GPU, what the runs, the probe and the drills showed, and what a second pod
+  showed.
 - `docs/reference/helm-values-sample.yaml`: the sample values file for vLLM's Helm
   chart, rendered with `helm template` and not installed on a cluster.
+- `README.md`: how to start the engine, how to call it and how to measure it. Its
+  steps to start and to call were followed on a fresh clone and a new pod.
 
 Update this section in the change that builds a part.
 
