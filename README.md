@@ -16,6 +16,25 @@ It is a template, not a finished product. It builds the least that makes the sys
 work, puts each part that differs between uses behind a swap point, and lists what it
 leaves out and where each would attach.
 
+## What it does
+
+- **Engine settings with reasons.** One settings file for vLLM, with the reason for each
+  option written above it.
+- **Start steps** for Docker and for a rented GPU on RunPod, with the image pinned to a
+  release.
+- **A cap on requests in flight.** A request past the cap gets HTTP 503.
+- **A Python caller.** `ask` sends one chat request through the OpenAI SDK with a
+  deadline, and turns what can go wrong into four named failures: server full, deadline
+  passed, engine failed and request refused.
+- **Measurements.** Latency and throughput runs with vLLM's load tool, and a probe that
+  fills the server and records what the next request gets. The results from a run on an
+  NVIDIA L4 are committed.
+- **Drills.** A deadline that passes, and the engine stopped with requests in flight.
+
+It writes no batcher of its own; batching stays in vLLM. It runs one model on one GPU,
+with no balancer and no scaling with load. The full list of what is left out is in the
+["Not built" table of `docs/SPEC.md`](docs/SPEC.md#not-built-and-where-each-attaches).
+
 ## What was run
 
 The steps of "Start the engine" and "Call the engine" below were run from a fresh
