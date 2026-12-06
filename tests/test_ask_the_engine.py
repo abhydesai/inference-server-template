@@ -107,9 +107,10 @@ async def test_a_redirect_is_not_followed_so_one_call_still_sends_one_request() 
             return httpx2.Response(307, headers={"location": "/v1/chat/completions/"})
         return streamed(ScriptedStream(WHOLE_ANSWER))
 
-    with pytest.raises(InferenceError):
+    with pytest.raises(RequestRefused) as refused:
         await ask_once(engine)
 
+    assert refused.value.status == 307
     assert len(requests) == 1
 
 

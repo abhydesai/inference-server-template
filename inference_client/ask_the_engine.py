@@ -45,7 +45,7 @@ class EngineFailed(InferenceError):
 
 
 class RequestRefused(InferenceError):
-    """A 4xx: the request itself is wrong."""
+    """A 4xx, or a redirect: the request itself is wrong."""
 
 
 def connect(
@@ -108,7 +108,12 @@ async def ask(
     max_output_tokens: int,
     deadline_seconds: float,
 ) -> Answer:
-    """Send one prompt and return the streamed answer, or raise a named failure."""
+    """Send one prompt and return the streamed answer, or raise a named failure.
+
+    A client that `connect` did not make must not follow redirects: `ask` turns the
+    retries off for its request, and the SDK gives it no way to do the same for
+    redirects.
+    """
     started = time.monotonic()
     try:
         # One clock over connecting, waiting in the engine's queue and reading the

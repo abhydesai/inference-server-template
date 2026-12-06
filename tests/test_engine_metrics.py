@@ -73,3 +73,18 @@ async def test_a_metrics_route_that_fails_raises_engine_failed_naming_it() -> No
         await fetch_engine_load(
             "http://engine.test", transport=httpx2.MockTransport(engine)
         )
+
+
+@pytest.mark.parametrize("missing", ["num_requests_running", "num_requests_waiting"])
+async def test_a_metrics_route_without_a_needed_count_raises_engine_failed(
+    missing: str,
+) -> None:
+    lines = [line for line in METRICS_TEXT.splitlines() if missing not in line]
+
+    async def engine(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, text="\n".join(lines) + "\n")
+
+    with pytest.raises(EngineFailed, match=missing):
+        await fetch_engine_load(
+            "http://engine.test", transport=httpx2.MockTransport(engine)
+        )

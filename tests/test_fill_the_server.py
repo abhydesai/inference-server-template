@@ -1,9 +1,12 @@
 """Rules 9 and 10 for the probe, against a made-up engine with a cap."""
 
+import asyncio
 import json
 
 import httpx2
+import pytest
 
+from inference_client import fill_the_server as probe
 from inference_client.fill_the_server import fill_the_server
 from tests.scripted_engine import (
     API_KEY,
@@ -18,10 +21,13 @@ from tests.scripted_engine import (
 class EngineWithACap:
     """A made-up engine: it holds streamed requests, and rejects any past its cap."""
 
-    def __init__(self, cap: int, width: int, *, holds: bool = True) -> None:
+    def __init__(
+        self, cap: int, width: int, *, holds: bool = True, stalls_the_extra: bool = False
+    ) -> None:
         self.cap = cap
         self.width = width
         self.holds = holds
+        self.stalls_the_extra = stalls_the_extra
         self.in_flight = 0
         self.in_flight_when_the_extra_came: int | None = None
         self.held_streams: list[ScriptedStream] = []
@@ -33,6 +39,8 @@ class EngineWithACap:
         if not json.loads(request.content).get("stream"):
             self.in_flight_when_the_extra_came = self.in_flight
             self.extra_requests += 1
+            if self.stalls_the_extra:
+                await asyncio.Event().wait()
         if self.in_flight >= self.cap:
             echoed = request.headers["authorization"]
             return httpx2.Response(503, json={"error": {"message": f"full {echoed}"}})
@@ -144,3 +152,26 @@ async def test_the_extra_request_is_sent_once_through_a_client_that_retries() ->
 
     assert report.extra_status == 503
     assert engine.extra_requests == 1
+
+
+async def test_an_extra_request_that_gets_no_answer_is_reported_with_no_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(probe, "EXTRA_REQUEST_DEADLINE_SECONDS", 0.05)
+    engine = EngineWithACap(cap=2, width=2, stalls_the_extra=True)
+    transport = httpx2.MockTransport(engine)
+
+    report = await fill_the_server(
+        client_for(engine),
+        "http://engine.test",
+        "m",
+        cap=2,
+        holders=2,
+        transport=transport,
+    )
+
+    assert report.cap_reached
+    assert report.extra_status is None
+    assert report.extra_body == "no answer within 0.05 seconds"
+    assert report.extra_seconds is not None and 0.05 <= report.extra_seconds < 1.0
+    assert all(stream.closed for stream in engine.held_streams)
