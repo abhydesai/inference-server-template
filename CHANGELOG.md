@@ -8,6 +8,8 @@ the same day adds a number, as in `2026-12-04.1`.
 
 ## Unreleased
 
+## 2026-12-05
+
 - The engine's settings file, `serving/vllm.yaml`.
 - The caller, `inference_client/ask_the_engine.py`: `ask` sends one chat request with
   a deadline and raises a named failure when no answer comes.
