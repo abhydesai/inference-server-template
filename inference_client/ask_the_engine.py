@@ -33,7 +33,7 @@ class InferenceError(Exception):
 
 
 class ServerFull(InferenceError):
-    """The engine's cap on requests in flight answered HTTP 503."""
+    """The engine's cap on requests in flight rejected the request."""
 
 
 class DeadlineExceeded(InferenceError):
@@ -204,9 +204,10 @@ def _named_failure(error: APIError, api_key: str) -> InferenceError:
     if not isinstance(error, APIStatusError):
         # Seen on a GPU: of several requests that arrive together at a full server,
         # the engine answers some with HTTP 200 and then one error event in the
-        # stream, with the code 503. It is the same rejection.
+        # stream, with the code 503. It is the same rejection. The HTTP status was
+        # 200, so the failure carries no status.
         if str(error.code) == "503":
-            return ServerFull(cause, 503)
+            return ServerFull(cause)
         return EngineFailed(cause)
     status = error.status_code
     if status == 503:

@@ -82,6 +82,26 @@ async def test_the_extra_request_is_sent_only_once_the_cap_is_seen_and_is_report
     assert report.holder_outcomes == {"StillRunning": 4, "ServerFull": 2}
 
 
+async def test_a_load_read_above_the_cap_counts_as_the_cap_reached() -> None:
+    # The engine lets in more than the probe's cap, so no reading equals the cap.
+    engine = EngineWithACap(cap=4, width=2)
+    transport = httpx2.MockTransport(engine)
+
+    # Without the time limit, a probe that waits for an equal reading never ends.
+    async with asyncio.timeout(5):
+        report = await fill_the_server(
+            client_for(engine),
+            "http://engine.test",
+            "m",
+            cap=3,
+            holders=4,
+            transport=transport,
+        )
+
+    assert report.cap_reached
+    assert report.extra_status is not None
+
+
 async def test_holders_that_finish_before_the_cap_give_a_report_without_an_extra() -> (
     None
 ):

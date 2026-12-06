@@ -312,4 +312,5 @@ async def test_a_rejection_sent_as_an_error_event_in_the_stream_raises_server_fu
     with pytest.raises(ServerFull, match="busy") as full:
         await ask_once(engine)
 
-    assert full.value.status == 503
+    # The 503 is the event's code. The HTTP status was 200, so none is kept.
+    assert full.value.status is None
