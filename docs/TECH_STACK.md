@@ -19,7 +19,7 @@ Update it in the same change that adds or replaces a choice.
 - A RunPod pod with one NVIDIA card of 24 GB for the runs on a GPU. vLLM's GPU backend
   needs an NVIDIA card, and the pod is rented by the hour.
 - Python 3.12 for the caller and the probe.
-- The OpenAI SDK for Python as the HTTP client. It is the client a production caller of
+- The OpenAI SDK for Python, version 3, as the HTTP client. It is the client a production caller of
   an OpenAI-compatible server uses, and it takes the engine's address in place of
   OpenAI's.
 - `vllm bench serve`, vLLM's own load tool, for latency and throughput. The project

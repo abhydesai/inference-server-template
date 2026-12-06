@@ -18,7 +18,8 @@ leaves out and where each would attach.
 
 ## Status
 
-The checks and the CI workflow are set up, and no part of the project is built yet.
+The engine's settings file and the caller are built and tested without a GPU. The
+measurements, the start steps and the run on a GPU are not built yet.
 `docs/SPEC.md` describes what will be built, and `docs/work/build-the-template.md`
 holds the build steps. This README gains the commands and the setup when they exist.
 
@@ -72,7 +73,8 @@ replica, is listed with where each would attach in the
 | `docs/DECISIONS.md` | What was chosen and what was turned down |
 | `docs/TECH_STACK.md` | The main technology choices |
 | `docs/work/build-the-template.md` | The build steps |
-| `inference_client/` | The package, which holds nothing yet |
+| `serving/vllm.yaml` | The engine's settings, with a reason above each option |
+| `inference_client/ask_the_engine.py` | `ask`: one chat request with a deadline, and the named failures |
 | `tests/` | The tests |
 | `package.json`, `pyproject.toml`, `lefthook.yml`, `.gitleaks.toml` | The checks and the pre-commit hook |
 | `.github/workflows/ci.yaml` | The `check` job, which runs `npm run check` on every push |

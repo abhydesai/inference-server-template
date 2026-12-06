@@ -1,6 +1,6 @@
 # Build the template
 
-Status: planned
+Status: in progress
 
 ## What and why
 
@@ -27,9 +27,9 @@ Stage 1
 
 Stage 2
 
-- [ ] 2. `serving/vllm.yaml`, with the starting values and a reason above each option.
+- [x] 2. `serving/vllm.yaml`, with the starting values and a reason above each option.
       Proof: rules 11 and 12.
-- [ ] 3. `ask_the_engine.py`. Proof: rules 1 to 7 and 10, with the OpenAI SDK given a
+- [x] 3. `ask_the_engine.py`. Proof: rules 1 to 7 and 10, with the OpenAI SDK given a
       transport that answers from a script in the test.
 
 Stage 3
@@ -68,4 +68,4 @@ first session" in `docs/spec/gpu-session.md`, and is answered in step 7.
 
 ## Notes for the next session
 
-Step 1 is built. Start at step 2.
+Steps 1 to 3 are built. Start at step 4.

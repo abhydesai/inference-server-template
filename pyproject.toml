@@ -5,10 +5,20 @@ description = "A small project to start from when serving a language model with 
 requires-python = ">=3.12"
 readme = "README.md"
 license = "MIT"
-dependencies = []
+dependencies = [
+    "openai>=3.65.0",
+]
 
 [dependency-groups]
-dev = ["lefthook", "pytest", "pytest-cov", "ruff", "ty"]
+dev = [
+    "lefthook",
+    "pytest",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov",
+    "pyyaml>=6.0.4",
+    "ruff",
+    "ty",
+]
 
 [tool.ruff]
 line-length = 90
@@ -22,4 +32,6 @@ max-complexity = 15
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "--cov=inference_client --cov-report=term-missing --cov-fail-under=80"
