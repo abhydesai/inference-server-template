@@ -36,8 +36,14 @@ up the equivalent checks and confirm the tools with the user.
   this file.
 
 ```toml
+# The secrets scan reads the working folder, so it would report the local keys file.
+# Git ignores that file, so it is left out of the scan.
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = "The local keys file, which git ignores"
+paths = ['''^\.env$''']
 
 # The match reported is the folder's name, because gitleaks' default settings pass
 # over a match that is a whole path under `/home/`.
