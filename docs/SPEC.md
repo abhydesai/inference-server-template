@@ -56,8 +56,13 @@ built choice that someone starting from the template is likely to replace.
 - `inference_client/fill_the_server.py`: the probe, tested against a made-up engine
   with a cap.
 - The commands `ask` and `fill`.
+- `serving/README.md`: the start steps for Docker and for RunPod, and the commands of
+  the runs, the probe and the drills, written from vLLM's source and not yet run on a
+  GPU.
+- `docs/reference/helm-values-sample.yaml`: the sample values file for vLLM's Helm
+  chart, rendered with `helm template` and not installed on a cluster.
 
-Not built yet: the start steps and the GPU session. Update this section in the change
+Not built yet: the GPU session. Update this section in the change
 that builds a part.
 
 ## How it works

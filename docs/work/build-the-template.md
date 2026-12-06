@@ -39,7 +39,7 @@ Stage 3
 
 Stage 4
 
-- [ ] 6. `serving/README.md`: the start steps for Docker and for RunPod, the commands
+- [x] 6. `serving/README.md`: the start steps for Docker and for RunPod, the commands
       of each run, the probe and the drills, and stopping the pod. Proof: a read
       against `docs/spec/gpu-session.md`. Also
       `docs/reference/helm-values-sample.yaml`, a sample values file for vLLM's Helm
@@ -68,4 +68,5 @@ first session" in `docs/spec/gpu-session.md`, and is answered in step 7.
 
 ## Notes for the next session
 
-Steps 1 to 5 are built. Start at step 6.
+Steps 1 to 6 are built. Start at step 7, which waits on the user's word. The steps in
+`serving/README.md` marked "to be checked" are corrected in that session.

@@ -1,0 +1,71 @@
+# A sample values file for vLLM's Helm chart `vllm-stack`, version 0.1.14. It shows
+# where this project's engine settings go when the engine runs on Kubernetes with more
+# than one replica. It was rendered with `helm template` and never installed on a
+# cluster. `docs/reference/README.md` says how it was checked.
+
+servingEngineSpec:
+  # The engine's key comes from a Kubernetes secret made outside the chart, so no key
+  # is in this file. The chart gives it to the engine as `VLLM_API_KEY`.
+  vllmApiKey:
+    secretName: inference-engine-key
+    secretKey: api-key
+
+  # Prometheus scrapes each replica's `/metrics`. The scaling below reads the waiting
+  # requests from Prometheus, so it needs this. It needs the Prometheus operator.
+  serviceMonitor:
+    enabled: true
+
+  modelSpec:
+    - name: qwen
+      # The image and the release of `docs/TECH_STACK.md`.
+      repository: vllm/vllm-openai
+      tag: v0.34.0
+      # `model` in `serving/vllm.yaml`. The chart also sets the host to 0.0.0.0 and
+      # the port to 8000, as that file does.
+      modelURL: Qwen/Qwen2.5-1.5B-Instruct
+
+      # The chart uses this only when `keda.enabled` is false. With the scaling on,
+      # the number of replicas is between the two counts under `keda`.
+      replicaCount: 2
+
+      # One card per replica, as on the pod the measurements were made on.
+      requestGPU: 1
+      requestCPU: 4
+      requestMemory: 16Gi
+
+      vllmConfig:
+        # The chart turns prefix caching off unless this is true. `serving/vllm.yaml`
+        # leaves vLLM's default, which is on.
+        enablePrefixCaching: true
+        # The three options of `serving/vllm.yaml` that the chart has a field for.
+        maxModelLen: 4096
+        maxNumSeqs: 32
+        gpuMemoryUtilization: 0.90
+        # The other options of `serving/vllm.yaml`, as the engine's own flags.
+        extraArgs:
+          - "--max-num-batched-tokens"
+          - "2048"
+          - "--max-num-queued-reqs"
+          - "64"
+          - "--scheduling-policy"
+          - "fcfs"
+
+      # Scaling on the waiting requests, by KEDA, which must be installed in the
+      # cluster. The cap on requests in flight is per replica, so a replica still
+      # rejects with HTTP 503 at its own cap.
+      keda:
+        enabled: true
+        minReplicaCount: 2
+        maxReplicaCount: 4
+        triggers:
+          - type: prometheus
+            metadata:
+              # The address of the cluster's Prometheus. This is the chart's default.
+              serverAddress: http://prometheus-operated.monitoring.svc:9090
+              # The waiting requests of all replicas. KEDA divides the sum by the
+              # number of replicas and compares it with the threshold.
+              query: sum(vllm:num_requests_waiting)
+              # A replica is added when, on average, this many requests wait per
+              # replica. It is a placeholder: set it from the measurements on one
+              # replica, which this project makes first.
+              threshold: "8"

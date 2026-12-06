@@ -19,9 +19,10 @@ leaves out and where each would attach.
 ## Status
 
 The engine's settings file, the caller, the probe and the commands are built and
-tested without a GPU. The start steps and the run on a GPU are not built yet.
-`docs/SPEC.md` describes what will be built, and `docs/work/build-the-template.md`
-holds the build steps. This README gains the commands and the setup when they exist.
+tested without a GPU. `serving/README.md` holds the steps to start the engine and to
+measure it, which are written and not yet run on a GPU. `docs/SPEC.md` describes what
+will be built, and `docs/work/build-the-template.md` holds the build steps. This
+README gains the commands and the setup after the run on a GPU.
 
 ## Change the template
 

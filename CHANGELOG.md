@@ -14,3 +14,6 @@ the same day adds a number, as in `2026-12-04.1`.
 - The probe, `inference_client/fill_the_server.py`, which fills the server to its cap
   and reports what the next request gets, and the reader of the engine's `/metrics`.
 - The commands `python -m inference_client ask` and `fill`.
+- The start steps for Docker and for RunPod, and the commands of the runs, the probe
+  and the drills, in `serving/README.md`. They are not yet run on a GPU.
+- A sample values file for vLLM's Helm chart, in `docs/reference/`, for reference.

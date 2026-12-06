@@ -56,10 +56,10 @@ saved with `--save-result`.
 | `tokens-8192` | `--max-num-batched-tokens 8192` | A larger step |
 
 Every run uses the same load: the load tool's made-up prompts, the same number of
-requests, and more requests at once than the widest batch. In the three `seqs` runs the
-cap on requests in flight is raised above the load, so that nothing is rejected and the
-runs differ in one option only. The load's exact numbers are fixed in the start steps
-once the load tool's options are checked on the pod.
+requests, and more requests at once than the widest batch. In every run the cap on
+requests in flight is raised above the load, so that nothing is rejected and the runs
+differ in one option only. The load's exact numbers are fixed in the start steps once
+the load tool's options are checked on the pod.
 
 For each run the results hold the requests per second, the output tokens per second,
 and the time to the first token, the time between tokens and the total time at the
