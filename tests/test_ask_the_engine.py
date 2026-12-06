@@ -298,3 +298,18 @@ async def test_wait_until_ready_raises_engine_failed_when_never_ready() -> None:
         await wait_until_ready(
             "http://engine.test", timeout_seconds=0.1, transport=transport
         )
+
+
+async def test_a_rejection_sent_as_an_error_event_in_the_stream_raises_server_full() -> (
+    None
+):
+    busy = {"message": "The engine is currently busy.", "type": "x", "code": 503}
+    event = b"data: " + json.dumps({"error": busy}).encode() + b"\n\n"
+
+    async def engine(request: httpx2.Request) -> httpx2.Response:
+        return streamed(ScriptedStream([event]))
+
+    with pytest.raises(ServerFull, match="busy") as full:
+        await ask_once(engine)
+
+    assert full.value.status == 503

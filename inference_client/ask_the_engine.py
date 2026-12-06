@@ -202,6 +202,11 @@ def _named_failure(error: APIError, api_key: str) -> InferenceError:
     # in front of the engine echoes the request's headers.
     cause = without_key(_engine_message(error), api_key)[:LONGEST_CAUSE]
     if not isinstance(error, APIStatusError):
+        # Seen on a GPU: of several requests that arrive together at a full server,
+        # the engine answers some with HTTP 200 and then one error event in the
+        # stream, with the code 503. It is the same rejection.
+        if str(error.code) == "503":
+            return ServerFull(cause, 503)
         return EngineFailed(cause)
     status = error.status_code
     if status == 503:
