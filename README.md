@@ -18,9 +18,17 @@ leaves out and where each would attach.
 
 ## Status
 
-Nothing is built yet. `docs/SPEC.md` describes what will be built, and
-`docs/work/build-the-template.md` holds the build steps. This README gains the commands
-and the setup when they exist.
+The checks and the CI workflow are set up, and no part of the project is built yet.
+`docs/SPEC.md` describes what will be built, and `docs/work/build-the-template.md`
+holds the build steps. This README gains the commands and the setup when they exist.
+
+## Change the template
+
+`uv sync` installs the tools, and `uv run lefthook install` sets up the pre-commit
+hook. `npm run check` runs the formatter check, the linter, the type checker, the
+secrets scan and the tests. It needs Node.js and
+[gitleaks](https://github.com/gitleaks/gitleaks) as well as uv. `AGENTS.md` says how to
+work in the repo.
 
 ## How it works
 
@@ -64,6 +72,12 @@ replica, is listed with where each would attach in the
 | `docs/DECISIONS.md` | What was chosen and what was turned down |
 | `docs/TECH_STACK.md` | The main technology choices |
 | `docs/work/build-the-template.md` | The build steps |
+| `inference_client/` | The package, which holds nothing yet |
+| `tests/` | The tests |
+| `package.json`, `pyproject.toml`, `lefthook.yml`, `.gitleaks.toml` | The checks and the pre-commit hook |
+| `.github/workflows/ci.yaml` | The `check` job, which runs `npm run check` on every push |
+| `.github/workflows/review-pull-requests.yaml`, `.ai-code-review.toml` | The review of each pull request by `ai-code-review`, and its settings |
+| `.claude/settings.json` | The hooks for Claude Code: the checks at the end of a turn, and no edits to `.env` |
 | `.env.example` | The names of what the caller reads from the environment |
 | `CHANGELOG.md` | What changed in each version |
 | `LICENSE` | The MIT license |

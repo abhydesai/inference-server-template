@@ -83,3 +83,13 @@ built.
   for a streamed answer.
 - Rejected or not built: a caller that waits for the whole answer, which three of the four
   draft specs wrote.
+
+### 2026-12-05: the template runs one replica, with a sample Helm values file for reference
+
+- Why: the engine's container is the unit a team replicates and scales, and its
+  measurements on one replica come before any scaling threshold. A reader who deploys
+  on Kubernetes still needs to see where the settings go, so `docs/reference/` holds a
+  sample values file for vLLM's own Helm chart, `vllm-stack`.
+- Rejected or not built: an autoscaled deployment that is built and run, which needs a
+  Kubernetes cluster with GPU nodes. A Helm chart of the project's own, since vLLM
+  publishes one.
