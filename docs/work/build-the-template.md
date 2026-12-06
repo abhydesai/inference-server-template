@@ -34,8 +34,8 @@ Stage 2
 
 Stage 3
 
-- [ ] 4. `engine_metrics.py`. Proof: rule 8.
-- [ ] 5. `fill_the_server.py` and `command_line.py`. Proof: rules 9 and 10.
+- [x] 4. `engine_metrics.py`. Proof: rule 8.
+- [x] 5. `fill_the_server.py` and `command_line.py`. Proof: rules 9 and 10.
 
 Stage 4
 
@@ -68,4 +68,4 @@ first session" in `docs/spec/gpu-session.md`, and is answered in step 7.
 
 ## Notes for the next session
 
-Steps 1 to 3 are built. Start at step 4.
+Steps 1 to 5 are built. Start at step 6.

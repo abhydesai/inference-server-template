@@ -16,7 +16,7 @@ The package is `inference_client`.
 | `ask_the_engine.py` | `connect`, `ask`, `Answer` and the named failures |
 | `engine_metrics.py` | The engine's running and waiting requests, read from the text of `/metrics`. The only module that holds vLLM's metric names |
 | `fill_the_server.py` | The probe that fills the server and records what the next request gets |
-| `command_line.py` | `ask` and `fill` as commands |
+| `command_line.py`, `__main__.py` | `ask` and `fill` as commands |
 
 ## The caller
 
@@ -73,7 +73,8 @@ async def ask(
 ```
 
 - `connect` returns the SDK's client for the engine's address, with the SDK's own
-  retries set to zero. The SDK retries a 503 by default, and a retry into a full server
+  retries set to zero. `ask` sets them to zero again for its own request, so rule 1
+  holds for a client that `connect` did not make. The SDK retries a 503 by default, and a retry into a full server
   adds load and hides the rejection from the caller.
 - `transport` replaces the network. The tests pass one that answers from a script, and
   nothing else passes it.
@@ -108,8 +109,15 @@ class EngineLoad:
 def read_engine_load(metrics_text: str) -> EngineLoad: ...
 
 
-async def fetch_engine_load(base_url: str) -> EngineLoad: ...
+async def fetch_engine_load(
+    base_url: str, *, transport: AsyncBaseTransport | None = None
+) -> EngineLoad: ...
 ```
+
+The metric names are read from vLLM's source at the release v0.34.0:
+`vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`
+and `vllm:request_success_total` with the label `finished_reason`. A metric has one
+sample per engine in the process, and the samples are added.
 
 `running` and `waiting` are the engine's own counts of requests in the batch and in the
 queue. `finished_by_reason` is how the deadline drill sees that the engine cancelled a
@@ -140,6 +148,7 @@ async def fill_the_server(
     *,
     cap: int,
     holders: int,
+    transport: AsyncBaseTransport | None = None,
 ) -> FullServerReport: ...
 ```
 
@@ -147,8 +156,10 @@ A holder is a request with a long output, sent only to occupy the server. The pr
 starts more holders than the cap, reads the engine's load until running plus waiting
 equals the cap, and then sends one extra request. The report holds what that request
 got back: the status, the body and how long the answer took. `holder_outcomes` counts
-the holders by how each ended, an answer or one of the named failures. The probe
-cancels the holders that are still running when it ends.
+the holders by how each ended: `Answer`, the name of a named failure, or
+`StillRunning` for a holder the probe cancelled when it ended. The body is cut to 500
+characters, with the key removed. The extra request is not streamed and asks for one
+token.
 
 ## Commands
 
@@ -156,6 +167,10 @@ cancels the holders that are still running when it ends.
 uv run python -m inference_client ask "<prompt>"
 uv run python -m inference_client fill --cap 64
 ```
+
+`ask` takes `--max-output-tokens` (256) and `--deadline-seconds` (30). `fill` takes
+`--holders`, which is the cap plus 8 when left out. Both commands first wait up to five
+minutes for the engine to be ready.
 
 Both read `INFERENCE_BASE_URL` and `INFERENCE_API_KEY` from the environment. `ask`
 prints the answer's text, or the failure's name and cause on standard error with a

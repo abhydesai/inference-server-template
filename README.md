@@ -18,8 +18,8 @@ leaves out and where each would attach.
 
 ## Status
 
-The engine's settings file and the caller are built and tested without a GPU. The
-measurements, the start steps and the run on a GPU are not built yet.
+The engine's settings file, the caller, the probe and the commands are built and
+tested without a GPU. The start steps and the run on a GPU are not built yet.
 `docs/SPEC.md` describes what will be built, and `docs/work/build-the-template.md`
 holds the build steps. This README gains the commands and the setup when they exist.
 
@@ -75,6 +75,9 @@ replica, is listed with where each would attach in the
 | `docs/work/build-the-template.md` | The build steps |
 | `serving/vllm.yaml` | The engine's settings, with a reason above each option |
 | `inference_client/ask_the_engine.py` | `ask`: one chat request with a deadline, and the named failures |
+| `inference_client/engine_metrics.py` | The engine's running and waiting requests, read from `/metrics` |
+| `inference_client/fill_the_server.py` | The probe that fills the server and records what the next request gets |
+| `inference_client/command_line.py` | `ask` and `fill` as commands |
 | `tests/` | The tests |
 | `package.json`, `pyproject.toml`, `lefthook.yml`, `.gitleaks.toml` | The checks and the pre-commit hook |
 | `.github/workflows/ci.yaml` | The `check` job, which runs `npm run check` on every push |
