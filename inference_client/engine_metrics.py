@@ -67,4 +67,7 @@ async def fetch_engine_load(
         ) from None
     if response.status_code != 200:
         raise EngineFailed("/metrics could not be read", response.status_code)
-    return read_engine_load(response.text)
+    try:
+        return read_engine_load(response.text)
+    except ValueError as error:
+        raise EngineFailed(f"/metrics could not be read: {error}") from None

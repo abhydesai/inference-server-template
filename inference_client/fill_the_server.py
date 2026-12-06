@@ -15,6 +15,9 @@ from inference_client.engine_metrics import fetch_engine_load
 HOLDER_PROMPT = "Write a long story about a lighthouse keeper."
 HOLDER_OUTPUT_TOKENS = 1024
 HOLDER_DEADLINE_SECONDS = 120.0
+# A full server rejects at once. An extra request that is let in waits behind the
+# holders, and the probe does not wait for it longer than this.
+EXTRA_REQUEST_DEADLINE_SECONDS = 30.0
 SECONDS_BETWEEN_LOAD_READINGS = 0.2
 LONGEST_BODY = 500
 
@@ -52,6 +55,9 @@ async def fill_the_server(
             load = await fetch_engine_load(base_url, transport=transport)
             peak_running = max(peak_running, load.running)
             peak_waiting = max(peak_waiting, load.waiting)
+            # At or above the cap, not equal to it: a reading is taken every fifth
+            # of a second and can miss the moment of equality. The peaks in the report
+            # show a load that went past the cap.
             cap_reached = load.running + load.waiting >= cap
             if not cap_reached:
                 await asyncio.sleep(SECONDS_BETWEEN_LOAD_READINGS)
@@ -105,12 +111,18 @@ async def _send_the_extra_request(
         # and not the named failure `ask` would make of it.
         # Retries are off, so that the report is of the first answer.
         no_retries = client.with_options(max_retries=0)
-        response = await no_retries.chat.completions.with_raw_response.create(
-            model=model,
-            messages=[{"role": "user", "content": "Hello"}],
-            max_completion_tokens=1,
-        )
+        async with asyncio.timeout(EXTRA_REQUEST_DEADLINE_SECONDS):
+            response = await no_retries.chat.completions.with_raw_response.create(
+                model=model,
+                messages=[{"role": "user", "content": "Hello"}],
+                max_completion_tokens=1,
+                # The SDK's timeout limits each wait for data, so the block above is
+                # the one clock, as in `ask`.
+                timeout=None,
+            )
         status, body = response.status_code, response.text
+    except TimeoutError:
+        body = f"no answer within {EXTRA_REQUEST_DEADLINE_SECONDS} seconds"
     except APIStatusError as error:
         status, body = error.status_code, error.response.text
     except APIError as error:

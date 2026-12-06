@@ -107,9 +107,10 @@ async def test_a_redirect_is_not_followed_so_one_call_still_sends_one_request() 
             return httpx2.Response(307, headers={"location": "/v1/chat/completions/"})
         return streamed(ScriptedStream(WHOLE_ANSWER))
 
-    with pytest.raises(InferenceError):
+    with pytest.raises(RequestRefused) as refused:
         await ask_once(engine)
 
+    assert refused.value.status == 307
     assert len(requests) == 1
 
 
@@ -297,3 +298,19 @@ async def test_wait_until_ready_raises_engine_failed_when_never_ready() -> None:
         await wait_until_ready(
             "http://engine.test", timeout_seconds=0.1, transport=transport
         )
+
+
+async def test_a_rejection_sent_as_an_error_event_in_the_stream_raises_server_full() -> (
+    None
+):
+    busy = {"message": "The engine is currently busy.", "type": "x", "code": 503}
+    event = b"data: " + json.dumps({"error": busy}).encode() + b"\n\n"
+
+    async def engine(request: httpx2.Request) -> httpx2.Response:
+        return streamed(ScriptedStream([event]))
+
+    with pytest.raises(ServerFull, match="busy") as full:
+        await ask_once(engine)
+
+    # The 503 is the event's code. The HTTP status was 200, so none is kept.
+    assert full.value.status is None

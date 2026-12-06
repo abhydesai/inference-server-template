@@ -18,3 +18,8 @@ Run this after the review fixes and before the merge.
 ## Mistakes seen once
 
 Add one line per mistake at the end: the date and what went wrong.
+
+- 2026-12-05: a fix that swapped in the SDK's own HTTP client brought in its default of
+  following redirects, which broke the rule of one request per call.
+- 2026-12-05: a function's spec named the failure it raises, and one path let another
+  exception through (`fetch_engine_load`, a missing gauge).

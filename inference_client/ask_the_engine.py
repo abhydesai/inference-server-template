@@ -33,7 +33,7 @@ class InferenceError(Exception):
 
 
 class ServerFull(InferenceError):
-    """The engine's cap on requests in flight answered HTTP 503."""
+    """The engine's cap on requests in flight rejected the request."""
 
 
 class DeadlineExceeded(InferenceError):
@@ -45,7 +45,7 @@ class EngineFailed(InferenceError):
 
 
 class RequestRefused(InferenceError):
-    """A 4xx: the request itself is wrong."""
+    """A 4xx, or a redirect: the request itself is wrong."""
 
 
 def connect(
@@ -108,7 +108,12 @@ async def ask(
     max_output_tokens: int,
     deadline_seconds: float,
 ) -> Answer:
-    """Send one prompt and return the streamed answer, or raise a named failure."""
+    """Send one prompt and return the streamed answer, or raise a named failure.
+
+    A client that `connect` did not make must not follow redirects: `ask` turns the
+    retries off for its request, and the SDK gives it no way to do the same for
+    redirects.
+    """
     started = time.monotonic()
     try:
         # One clock over connecting, waiting in the engine's queue and reading the
@@ -197,6 +202,12 @@ def _named_failure(error: APIError, api_key: str) -> InferenceError:
     # in front of the engine echoes the request's headers.
     cause = without_key(_engine_message(error), api_key)[:LONGEST_CAUSE]
     if not isinstance(error, APIStatusError):
+        # Seen on a GPU: of several requests that arrive together at a full server,
+        # the engine answers some with HTTP 200 and then one error event in the
+        # stream, with the code 503. It is the same rejection. The HTTP status was
+        # 200, so the failure carries no status.
+        if str(error.code) == "503":
+            return ServerFull(cause)
         return EngineFailed(cause)
     status = error.status_code
     if status == 503:

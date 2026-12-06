@@ -1,0 +1,13 @@
+{
+  "cap": 64,
+  "cap_reached": true,
+  "peak_running": 32.0,
+  "peak_waiting": 32.0,
+  "extra_status": 503,
+  "extra_seconds": 0.21176225040107965,
+  "extra_body": "{\"error\":{\"message\":\"The engine is currently busy and cannot accept new requests. Please try again later or on a different instance.\",\"type\":\"Service Unavailable\",\"param\":null,\"code\":503}}",
+  "holder_outcomes": {
+    "ServerFull": 8,
+    "StillRunning": 64
+  }
+}

@@ -34,7 +34,7 @@ class Answer:
 class InferenceError(Exception): ...
 
 
-class ServerFull(InferenceError): ...  # the engine's cap answered HTTP 503
+class ServerFull(InferenceError): ...  # the engine's cap rejected the request
 
 
 class DeadlineExceeded(InferenceError): ...  # no complete answer by the deadline
@@ -43,7 +43,7 @@ class DeadlineExceeded(InferenceError): ...  # no complete answer by the deadlin
 class EngineFailed(InferenceError): ...  # another 5xx, or a lost connection
 
 
-class RequestRefused(InferenceError): ...  # a 4xx: the request itself is wrong
+class RequestRefused(InferenceError): ...  # a 4xx or a redirect: the request is wrong
 
 
 def connect(
@@ -77,7 +77,8 @@ async def ask(
   holds for a client that `connect` did not make. The SDK retries a 503 by default,
   and a retry into a full server adds load and hides the rejection from the caller.
 - The client does not follow redirects, since a followed redirect is a second request.
-  A 3xx raises `RequestRefused`.
+  A 3xx raises `RequestRefused`. `ask` cannot turn redirects off for one request, so a
+  client that `connect` did not make must not follow them either.
 - `transport` replaces the network. The tests pass one that answers from a script, and
   nothing else passes it.
 - `wait_until_ready` asks `/health` until it answers 200, and raises `EngineFailed` when
@@ -120,11 +121,16 @@ The metric names are read from vLLM's source at the release v0.34.0:
 `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`
 and `vllm:request_success_total` with the label `finished_reason`. A metric has one
 sample per engine in the process. The counts are added, and the cache's use is the
-fullest one. `fetch_engine_load` raises `EngineFailed` when `/metrics` cannot be read.
+fullest one. `fetch_engine_load` raises `EngineFailed` when `/metrics` cannot be read,
+or has no running or waiting count.
 
 `running` and `waiting` are the engine's own counts of requests in the batch and in the
-queue. `finished_by_reason` is how the deadline drill sees that the engine cancelled a
-request: its `abort` count rises.
+queue. They are how the deadline drill sees that the engine cancelled a request: the
+running count falls back. The `abort` count of `finished_by_reason` does not rise on
+the real engine when it cancels a request whose caller has disconnected.
+
+The engine also has a metric named `vllm:num_requests_waiting_by_reason`. A metric is
+taken by its exact name, so it is not added to the waiting count.
 
 ## The probe
 
@@ -157,12 +163,13 @@ async def fill_the_server(
 
 A holder is a request with a long output, sent only to occupy the server. The probe
 starts more holders than the cap, reads the engine's load until running plus waiting
-equals the cap, and then sends one extra request. The report holds what that request
+reaches the cap, and then sends one extra request. The report holds what that request
 got back: the status, the body and how long the answer took. `holder_outcomes` counts
 the holders by how each ended: `Answer`, the name of a named failure, or
 `StillRunning` for a holder the probe cancelled when it ended. The body is cut to 500
 characters, with the key removed. The extra request is not streamed, asks for one
-token and is not retried.
+token and is not retried. It has a deadline of 30 seconds. When no answer arrives by
+then, the report has no status, and its body says so.
 
 ## Commands
 
@@ -184,13 +191,16 @@ non-zero exit. `fill` prints the report.
 Each rule is a test on made-up data.
 
 1. For one call of `ask` the engine receives one request, whatever it answers.
-2. An HTTP 503 raises `ServerFull`.
+2. An HTTP 503 raises `ServerFull`. So does an error event with the code 503 inside a
+   stream that began with HTTP 200, which the engine sends to some of the requests
+   that arrive together at a full server. That failure has no status, since the HTTP
+   status was 200.
 3. When the engine does not answer, `ask` raises `DeadlineExceeded` within the deadline
    plus a small margin, and the connection is closed.
 4. When the stream starts and then stalls past the deadline, `ask` raises
    `DeadlineExceeded` and returns no text.
 5. Another 5xx, a connection that drops, and a stream that ends with no finish reason
-   each raise `EngineFailed`. A 4xx raises `RequestRefused`.
+   each raise `EngineFailed`. A 4xx or a 3xx raises `RequestRefused`.
 6. Two calls whose answers arrive in the opposite order each return their own text.
 7. An `Answer` has the chunks of its stream joined in order, and its time to the first
    token is at most its total time.
