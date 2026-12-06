@@ -46,7 +46,8 @@ built choice that someone starting from the template is likely to replace.
 
 ## What is built
 
-Nothing is built yet. Update this section in the change that builds a part.
+The checks, the pre-commit hook and the CI workflow. No part of the project itself is
+built yet. Update this section in the change that builds a part.
 
 ## How it works
 
@@ -115,6 +116,7 @@ cancels a request, and what a caller receives when the engine fails.
 | A key on the engine and in the caller | Extra |
 | A wait until the engine is ready before the first request | Extra |
 | A reading of the engine's running and waiting requests from `/metrics` | Extra |
+| A sample values file for vLLM's Helm chart, for reference and not run | Extra |
 
 ## Not built, and where each attaches
 
@@ -129,8 +131,8 @@ cancels a request, and what a caller receives when the engine fails.
 | Priorities | `--scheduling-policy priority` in `serving/vllm.yaml`, and a priority on each request in `ask` |
 | Tool calls, structured output and system prompts | The request `ask` builds |
 | A second engine | A second settings file and start steps under `serving/`, and its metric names in `engine_metrics.py` |
-| More than one model, GPU or replica, and a balancer | In front of the engine |
-| Scaling up and down with load | A controller that reads the running and waiting counts from `/metrics` |
+| More than one model, GPU or replica, and a balancer | In front of the engine. On Kubernetes, vLLM's Helm chart `vllm-stack` runs the replicas behind its router. `docs/reference/` holds a sample values file for it |
+| Scaling up and down with load | A controller that reads the running and waiting counts from `/metrics`. The sample values file shows where the chart takes it |
 | Restarting the engine after a failure | The start command: a restart policy or a supervisor |
 | A scraper, dashboards and alerts | Prometheus on `/metrics` |
 | A recorded set of real prompts as the load | `--dataset-name` and `--dataset-path` of `vllm bench serve` |

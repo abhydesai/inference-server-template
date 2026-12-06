@@ -32,17 +32,28 @@ class Answer:
 
 
 class InferenceError(Exception): ...
-class ServerFull(InferenceError): ...        # the engine's cap answered HTTP 503
+
+
+class ServerFull(InferenceError): ...  # the engine's cap answered HTTP 503
+
+
 class DeadlineExceeded(InferenceError): ...  # no complete answer by the deadline
-class EngineFailed(InferenceError): ...      # another 5xx, or a lost connection
-class RequestRefused(InferenceError): ...    # a 4xx: the request itself is wrong
+
+
+class EngineFailed(InferenceError): ...  # another 5xx, or a lost connection
+
+
+class RequestRefused(InferenceError): ...  # a 4xx: the request itself is wrong
 
 
 def connect(base_url: str, api_key: str) -> AsyncOpenAI: ...
 
+
 async def wait_until_ready(base_url: str, *, timeout_seconds: float) -> None: ...
 
+
 async def served_model(client: AsyncOpenAI) -> str: ...
+
 
 async def ask(
     client: AsyncOpenAI,
@@ -75,11 +86,12 @@ async def ask(
 class EngineLoad:
     running: float
     waiting: float
-    cache_usage: float                    # 1.0 is a full cache
+    cache_usage: float  # 1.0 is a full cache
     finished_by_reason: dict[str, float]  # stop, length, abort
 
 
 def read_engine_load(metrics_text: str) -> EngineLoad: ...
+
 
 async def fetch_engine_load(base_url: str) -> EngineLoad: ...
 ```

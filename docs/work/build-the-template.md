@@ -20,7 +20,7 @@ review before its merge.
 
 Stage 1
 
-- [ ] 1. Checks, hooks and CI as `docs/agents/CHECKS.md` describes, for the Python half
+- [x] 1. Checks, hooks and CI as `docs/agents/CHECKS.md` describes, for the Python half
       only, with the agent hooks for Claude Code. Proof: `npm run check` passes on a
       placeholder module and test, and the `check` job passes on GitHub. Then delete
       `docs/agents/START.md` and "Starting a new project" from `AGENTS.md`.
@@ -41,7 +41,13 @@ Stage 4
 
 - [ ] 6. `serving/README.md`: the start steps for Docker and for RunPod, the commands
       of each run, the probe and the drills, and stopping the pod. Proof: a read
-      against `docs/spec/gpu-session.md`.
+      against `docs/spec/gpu-session.md`. Also
+      `docs/reference/helm-values-sample.yaml`, a sample values file for vLLM's Helm
+      chart `vllm-stack` with this project's engine settings, two or more replicas and
+      scaling on the waiting requests, and a short `docs/reference/README.md` that
+      says it was not run. Read the chart's `values.yaml` and schema at a pinned
+      chart version before writing it. Proof: `helm template` renders the chart with
+      the file, and the engine's options in it equal those in `serving/vllm.yaml`.
 - [ ] 7. The GPU session, by hand. It is paid, so it waits on the user's word. Answer
       each item under "Checked on the first session", then the runs, the probe and the
       drills. Commit `results/` and `docs/what-the-run-showed.md`, and put the values
@@ -62,4 +68,4 @@ first session" in `docs/spec/gpu-session.md`, and is answered in step 7.
 
 ## Notes for the next session
 
-Nothing is built. Start at step 1.
+Step 1 is built. Start at step 2.
