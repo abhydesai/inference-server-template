@@ -162,6 +162,35 @@ waiting, and a caller in flight loses its connection when the engine is killed.
 | Creating and stopping the pod from a script | The top of the start steps |
 | A run on a GPU in CI | A workflow started by hand, with a paid runner |
 
+## At scale: what breaks first, and where the fix attaches
+
+The template runs one replica, one copy of the engine, on one card. The engine holds at
+most 64 requests in flight, 32 running in the batch and 32 waiting in its queue, and
+answers the next request with HTTP 503 at once. `ask` raises `ServerFull` for it and does
+not retry. Each row below is a break that comes with growth, in the order it comes, and
+the fix in this design.
+
+| What breaks | What grows | The sign | The fix | Where it attaches |
+|---|---|---|---|---|
+| Requests wait for a place in the batch, and deadlines pass in the queue | Requests at once, past 32, the width of the batch | The waiting count, which `fetch_engine_load` reads from `/metrics`, rises above zero, the time to the first token grows, and callers get `DeadlineExceeded`. The deadline of `ask` counts the wait in the queue | A wider batch on the same card, set from a new run. No width above 32 was run, and the cache of the running requests, the card's memory that holds their tokens, stayed nearly empty in the runs | `max-num-seqs` in `serving/vllm.yaml`, kept below `max-num-queued-reqs`, which a test checks. The Helm sample takes the same value, and `tests/test_helm_values_sample.py` fails when the two differ |
+| A request past the cap gets HTTP 503 | Requests in flight on the one replica, past 64, in a burst or sustained | `ask` raises `ServerFull`. Some rejections come as an error event in a stream that began with HTTP 200, so a count of 503 statuses misses them | Replicas of the engine, one card each, behind a router that sends each request to one of them. Each replica keeps its own cap and still answers 503 when it is full | In front of the engine. On Kubernetes, vLLM's Helm chart `vllm-stack` runs the replicas behind its router, and `docs/reference/helm-values-sample.yaml` holds a sample values file for it, not run |
+| One caller's requests fill the cap for all | Callers, who share one key and one first-come, first-served queue | Every caller gets `ServerFull`, and nothing shows whose requests fill the engine. A caller that does not use `ask` has no deadline, and the OpenAI SDK by default retries a 503 into the full server | Keys per caller, rate limits and a deadline kept by the server. Priorities where some callers must go first | A gateway in front of the engine. Priorities: `--scheduling-policy priority` in `serving/vllm.yaml`, and a priority on each request in `ask` |
+| The settings no longer fit the load | Prompt and output length, past the 512 tokens in and 128 out of the runs | The time to the first token and `DeadlineExceeded` rise before the cap is reached, since the cap counts requests and not their tokens | Run the measurements again with recorded real prompts as the load, and set the batch width, the tokens in one step and the cap from that run | The load swap point: `--dataset-name` and `--dataset-path` of `vllm bench serve`. Then `max-num-seqs`, `max-num-batched-tokens` and `max-num-queued-reqs` in `serving/vllm.yaml` |
+| A request longer than the limit is not served | Prompt plus output, past 4096 tokens | The engine does not serve the request, at any load. Its answer was not recorded on the GPU; a 4xx reaches the caller as `RequestRefused` | A higher limit, then the runs again, since the limit sets how many requests fit | `max-model-len` in `serving/vllm.yaml`, and `maxModelLen` in the Helm sample |
+| A fixed number of replicas does not follow the load | The gap between peak and quiet hours, once there are replicas | Waiting requests and 503s at the peak, idle cards at quiet hours. A new replica is not ready at once: on the L4 pod the engine took 35 to 85 seconds, the most on the first start, which downloads the model | Scaling on the engine's waiting count, with the threshold set from measurements on one replica. With 32 running, at most 32 wait on a replica, so a threshold of 32 or more is never reached. The sample's threshold of 8 is a placeholder | A controller that reads `/metrics`. In the Helm sample, the `keda` block, which needs KEDA, a Kubernetes add-on that scales on a metric, and the Prometheus operator in the cluster |
+| The engine's load can no longer be read from one address | Replicas | `fetch_engine_load` and the probe `fill` read `/metrics` at one address and add only the engines of one process, so they show one replica at most | Prometheus, which collects metrics, scraping the `/metrics` of each replica, with dashboards and alerts. The probe run against one replica's own address | Prometheus on `/metrics`. In the Helm sample, `serviceMonitor` |
+| A failed engine stays down until someone restarts it | Callers in flight on the replica, up to 64, and replicas, each of which can fail | Every caller in flight gets `EngineFailed` at once, and a new call gets 502 from RunPod's proxy. After the server process is killed, the engine's second process, `VLLM::EngineCore`, keeps the card's memory, so the engine cannot start again on that card | A restart policy or a supervisor that stops both processes before it starts the engine again | The start command in `serving/README.md` |
+| The cache of the running requests fills | A larger model, a higher `max-model-len` or a wider batch | `cache_usage`, read from `vllm:kv_cache_usage_perc`, nears 1.0. The engine's log shows the same use every 10 seconds | `max-num-active-seqs`, left unset because the cache stayed nearly empty in the runs, or a card with more memory, then the runs again | `serving/vllm.yaml`, and the "Where the GPU is" swap point for the card |
+| A second model has no place | Models served at once | One engine serves the one `model` in `serving/vllm.yaml` and takes 0.90 of the card's memory. `served_model` returns the first name in `/v1/models`, and the commands `ask` and `fill` use it | One engine per model, on its own card. Callers name the model on each request, which `ask` already takes | In front of the engine, as for replicas, and `command_line.py`, where the commands call `served_model` |
+
+The first break comes with a burst of more than 32 requests at once: the extra requests
+wait in the queue, and past 64 in flight the next gets HTTP 503. The fixes that are a
+setting in `serving/vllm.yaml` are the batch width, the tokens in one step, the cap, the
+length limit, `max-num-active-seqs` and the scheduling policy for priorities. The
+replicas, their scaling, the gateway, Prometheus and a second model are outside the
+engine, and the restart is in the start command. The code changes are a priority on each
+request in `ask` and a model named by the commands in `command_line.py`.
+
 ## Areas
 
 - Caller and probe: the modules, the types, the functions and the rules the tests

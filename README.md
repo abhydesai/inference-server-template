@@ -179,6 +179,15 @@ What the template leaves out, such as a deadline kept by the server and more tha
 replica, is listed with where each would attach in the
 ["Not built" table of `docs/SPEC.md`](docs/SPEC.md#not-built-and-where-each-attaches).
 
+## At scale
+
+The template runs one replica of the engine on one card, so the first break comes with a
+burst of more than 32 requests at once: the extra requests wait in the engine's queue,
+and past 64 in flight the next one gets HTTP 503. The breaks that follow, as callers,
+prompt length, replicas and models grow, are listed in order with their fix and where it
+attaches in
+["At scale" in `docs/SPEC.md`](docs/SPEC.md#at-scale-what-breaks-first-and-where-the-fix-attaches).
+
 ## Change the template
 
 `uv sync` installs the tools, and `uv run lefthook install` sets up the pre-commit
