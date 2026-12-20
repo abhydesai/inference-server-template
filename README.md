@@ -12,9 +12,9 @@ batches, runs the model and sends each result back to its caller. The project se
 vLLM's options deliberately, with a reason for each, and shows with numbers from a real
 run what the settings trade.
 
-It is a template, not a finished product. It builds the least that makes the system
-work, puts each part that differs between uses behind a swap point, and lists what it
-leaves out and where each would attach.
+As a template, it builds the least that makes the system work, puts each part that
+differs between uses behind a swap point, and lists what it leaves out and where each
+would attach.
 
 ## What it does
 
